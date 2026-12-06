@@ -76,13 +76,13 @@ export function rgbToCmykFromHex(hex) {
 }
 
 export function readableTextColor(hex) {
-  // convert hex to luminance -> return black or white
+  // convert hex to luminance -> return warm dark ink or crisp white
   const c = hex.replace('#', '')
   const r = parseInt(c.substring(0,2),16)
   const g = parseInt(c.substring(2,4),16)
   const b = parseInt(c.substring(4,6),16)
   const luminance = (0.2126*r + 0.7152*g + 0.0722*b)/255
-  return luminance > 0.55 ? '#0f172a' : '#ffffff'
+  return luminance > 0.55 ? '#1A1110' : '#FFFFFF'
 }
 
 export function srgbToLinear(c) {
@@ -116,7 +116,122 @@ export function wcagLevel(hex1, hex2) {
     AA: ratio >= 4.5,
     AA_Large: ratio >= 3,
     AAA: ratio >= 7,
+    AAA_Large: ratio >= 4.5,
   }
+}
+
+/* --------
+   OKLCH / OKLAB PERCEPTUAL COLOR SPACE
+   -------- */
+function linearToSrgbByte(c) {
+  const clamped = Math.max(0, Math.min(1, c))
+  const s = clamped <= 0.0031308 ? 12.92 * clamped : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055
+  return Math.max(0, Math.min(255, Math.round(s * 255)))
+}
+
+export function hexToOklch(hex) {
+  const { r, g, b } = hexToRgb(hex)
+  const lr = srgbToLinear(r)
+  const lg = srgbToLinear(g)
+  const lb = srgbToLinear(b)
+
+  const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb)
+  const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb)
+  const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb)
+
+  const L = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s
+  const A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+
+  const C = Math.sqrt(A * A + B * B)
+  let H = Math.atan2(B, A) * (180 / Math.PI)
+  if (H < 0) H += 360
+
+  return {
+    l: Number(L.toFixed(3)),
+    c: Number(C.toFixed(3)),
+    h: C < 0.0005 ? 0 : Math.round(H),
+  }
+}
+
+export function oklchToHex(L, C, H) {
+  const rad = (H * Math.PI) / 180
+  const a = C * Math.cos(rad)
+  const b = C * Math.sin(rad)
+
+  const l_ = L + 0.3963377774 * a + 0.2158037573 * b
+  const m_ = L - 0.1055613458 * a - 0.0638541728 * b
+  const s_ = L - 0.0894841775 * a - 1.2914855480 * b
+
+  const l = l_ * l_ * l_
+  const m = m_ * m_ * m_
+  const s = s_ * s_ * s_
+
+  const lr = +4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s
+  const lg = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s
+  const lb = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+
+  const R = linearToSrgbByte(lr)
+  const G = linearToSrgbByte(lg)
+  const B = linearToSrgbByte(lb)
+
+  return `#${[R, G, B].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase()}`
+}
+
+export function oklchString(hex) {
+  const { l, c, h } = hexToOklch(hex)
+  return `oklch(${Math.round(l * 100)}% ${c.toFixed(2)} ${h})`
+}
+
+export function interpolateOklch(hex1, hex2, t = 0.5) {
+  const c1 = hexToOklch(hex1)
+  const c2 = hexToOklch(hex2)
+  let dh = c2.h - c1.h
+  if (dh > 180) dh -= 360
+  if (dh < -180) dh += 360
+  const l = c1.l + (c2.l - c1.l) * t
+  const c = c1.c + (c2.c - c1.c) * t
+  const h = (c1.h + dh * t + 360) % 360
+  return oklchToHex(l, c, h)
+}
+
+export function generateScaleOklch(hex, steps = 9) {
+  const base = hexToOklch(hex)
+  const out = []
+  for (let i = 0; i < steps; i++) {
+    const t = i / (steps - 1)
+    // Lightest (0.94) to darkest (0.16)
+    const L = 0.94 - t * 0.78
+    // Taper chroma gently at extremes to stay in gamut & look natural
+    const chromaFactor = Math.sin(Math.PI * (0.15 + 0.7 * t))
+    const C = Math.min(base.c, base.c * (0.35 + 0.75 * chromaFactor))
+    out.push(oklchToHex(L, C, base.h))
+  }
+  return out
+}
+
+export function autoFixContrast(fgHex, bgHex, targetRatio = 4.5) {
+  if (contrastRatio(fgHex, bgHex) >= targetRatio) return fgHex
+  const bgLum = relativeLuminance(bgHex)
+  const fgOklch = hexToOklch(fgHex)
+  const goLighter = bgLum < 0.35
+
+  let bestHex = fgHex
+  let bestRatio = contrastRatio(fgHex, bgHex)
+
+  for (let step = 1; step <= 40; step++) {
+    const delta = (step / 40) * (goLighter ? (0.99 - fgOklch.l) : fgOklch.l)
+    const nextL = goLighter ? Math.min(0.99, fgOklch.l + delta) : Math.max(0.05, fgOklch.l - delta)
+    const nextC = fgOklch.c * (1 - (step / 40) * 0.45)
+    const candidate = oklchToHex(nextL, nextC, fgOklch.h)
+    const ratio = contrastRatio(candidate, bgHex)
+    if (ratio > bestRatio) {
+      bestRatio = ratio
+      bestHex = candidate
+    }
+    if (ratio >= targetRatio) return candidate
+  }
+  return bestHex
 }
 
 export function generateTintsShades(hex, steps = 5) {

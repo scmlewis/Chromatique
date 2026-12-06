@@ -281,3 +281,151 @@ input[type="color"]::-moz-color-swatch {
   border: 2px solid var(--color-border-ghost);
   border-radius: var(--radius-lg);
 }
+
+/* --------
+   FLOATING GLASS STUDIO SURFACES
+   -------- */
+.glass-pill {
+  background: var(--color-surface-glass);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid var(--color-glass-border);
+  box-shadow: var(--shadow-glass);
+}
+
+.glass-drawer {
+  background: var(--color-surface-glass-strong);
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  border-left: 1px solid var(--color-glass-border);
+  box-shadow: var(--shadow-2xl);
+}
+
+.input-field {
+  background: var(--color-surface-base);
+  border: 1px solid var(--color-border-ghost-hover);
+  border-radius: var(--radius-md);
+  padding: 0.55rem 0.75rem;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  outline: none;
+  transition: border-color var(--duration-fast) var(--easing-ease-out),
+              background-color var(--duration-fast) var(--easing-ease-out);
+}
+
+.input-field:focus {
+  border-color: var(--color-primary);
+  background: var(--color-surface-raised);
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--color-surface-overlay);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border-ghost);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--easing-ease-out);
+}
+
+.tag-chip:hover {
+  border-color: var(--color-border-ghost-hover);
+  color: var(--color-text-primary);
+}
+
+.tag-chip-active {
+  background: var(--color-surface-accent-strong);
+  color: var(--color-primary);
+  border-color: var(--color-border-accent);
+}
+
+.export-format-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-ghost);
+  cursor: pointer;
+  transition: transform var(--duration-fast) var(--easing-spring),
+              border-color var(--duration-fast) var(--easing-ease-out),
+              background-color var(--duration-fast) var(--easing-ease-out);
+}
+
+.export-format-card:hover {
+  background: var(--color-surface-overlay);
+  border-color: var(--color-border-accent);
+  transform: translateY(-1px);
+}
+
+.fav-card {
+  position: relative;
+  padding: 1rem;
+  border-radius: var(--radius-xl);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-ghost);
+  cursor: pointer;
+  min-width: 240px;
+  transition: transform var(--duration-normal) var(--easing-spring),
+              border-color var(--duration-fast) var(--easing-ease-out);
+}
+
+.fav-card:hover {
+  border-color: var(--color-border-ghost-hover);
+  transform: translateY(-2px);
+}
+
+.fav-menu {
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-glass-border);
+  border-radius: var(--radius-lg);
+  padding: 0.35rem;
+  box-shadow: var(--shadow-xl);
+}
+
+.fav-menu-item {
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  font-size: 12px;
+  color: var(--color-text-primary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--duration-fast) ease;
+}
+
+.fav-menu-item:hover {
+  background: var(--color-surface-highlight);
+}
+
+.text-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.text-caption {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+
+/* Custom react-colorful sizing for popovers */
+.studio-picker .react-colorful {
+  width: 100%;
+  height: 180px;
+}
+
+.studio-picker .react-colorful__saturation {
+  border-radius: 10px 10px 0 0;
+}
+
+.studio-picker .react-colorful__hue {
+  height: 14px;
+  border-radius: 0 0 10px 10px;
+}

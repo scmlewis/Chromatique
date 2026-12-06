@@ -1,30 +1,57 @@
-import React, { useState } from 'react'
+import React, { useState, useRef } from 'react'
 import PropTypes from 'prop-types'
+import { randomHex } from '../utils/colors'
 
-export default function GradientPanel({ palette, onApplyPalette, onCopyHex }) {
+const GRADIENT_MODES = [
+  { id: 'linear', label: 'Linear' },
+  { id: 'radial', label: 'Radial' },
+  { id: 'conic', label: 'Conic' },
+  { id: 'mesh', label: 'Mesh' },
+]
+
+export default function GradientPanel({ palette, onCopyHex }) {
   const [stops, setStops] = useState(
-    palette && palette.length >= 2 
-      ? palette.slice(0, 2).map((c, i) => ({ color: c, position: i === 0 ? 0 : 100 })) 
-      : [{ color: '#d4af37', position: 0 }, { color: '#b87333', position: 100 }]
+    palette && palette.length >= 2
+      ? palette.slice(0, 3).map((c, i, arr) => ({ color: c, position: Math.round((i / (arr.length - 1)) * 100) }))
+      : [{ color: '#ffb4a4', position: 0 }, { color: '#a24936', position: 100 }]
   )
+  const [mode, setMode] = useState('linear')
   const [angle, setAngle] = useState(135)
+  const [useOklch, setUseOklch] = useState(true)
+  const [draggingStop, setDraggingStop] = useState(null)
+  const trackRef = useRef(null)
 
-  const gradientString = `linear-gradient(${angle}deg, ${stops
-    .sort((a,b) => a.position - b.position)
-    .map(s => `${s.color} ${s.position}%`)
-    .join(', ')})`
+  const sortedStops = [...stops].sort((a, b) => a.position - b.position)
+  const stopsCss = sortedStops.map(s => `${s.color} ${s.position}%`).join(', ')
+  const colorSpace = useOklch ? ' in oklch' : ''
+
+  const gradientString = (() => {
+    if (mode === 'radial') return `radial-gradient(circle at 50% 50%${colorSpace}, ${stopsCss})`
+    if (mode === 'conic') return `conic-gradient(from ${angle}deg${colorSpace}, ${stopsCss})`
+    if (mode === 'mesh') {
+      const c0 = sortedStops[0]?.color || '#ffb4a4'
+      const c1 = sortedStops[1]?.color || '#a24936'
+      const c2 = sortedStops[2]?.color || c0
+      const c3 = sortedStops[3]?.color || c1
+      return [
+        `radial-gradient(at 18% 22%, ${c0} 0px, transparent 58%)`,
+        `radial-gradient(at 84% 18%, ${c1} 0px, transparent 55%)`,
+        `radial-gradient(at 78% 84%, ${c2} 0px, transparent 58%)`,
+        `radial-gradient(at 22% 82%, ${c3} 0px, transparent 55%)`,
+        c0,
+      ].join(', ')
+    }
+    return `linear-gradient(${angle}deg${colorSpace}, ${stopsCss})`
+  })()
 
   const handleUpdateStop = (index, updates) => {
-    const newStops = [...stops]
-    newStops[index] = { ...newStops[index], ...updates }
-    setStops(newStops)
+    setStops(prev => prev.map((s, i) => (i === index ? { ...s, ...updates } : s)))
   }
 
-  const handleAddStop = () => {
-    if (stops.length >= 5) return
-    const lastStop = stops[stops.length - 1]
-    const newPosition = Math.min(100, lastStop.position + 10)
-    setStops([...stops, { color: '#ffffff', position: newPosition }])
+  const handleAddStop = (pos) => {
+    if (stops.length >= 6) return
+    const nextPos = typeof pos === 'number' ? pos : Math.min(100, Math.round((sortedStops[sortedStops.length - 1]?.position ?? 50) / 2))
+    setStops([...stops, { color: randomHex(), position: nextPos }])
   }
 
   const handleRemoveStop = (index) => {
@@ -32,53 +59,115 @@ export default function GradientPanel({ palette, onApplyPalette, onCopyHex }) {
     setStops(stops.filter((_, i) => i !== index))
   }
 
+  const handleTrackPointerMove = (e) => {
+    if (draggingStop === null || !trackRef.current) return
+    const rect = trackRef.current.getBoundingClientRect()
+    const pct = Math.max(0, Math.min(100, Math.round(((e.clientX - rect.left) / rect.width) * 100)))
+    handleUpdateStop(draggingStop, { position: pct })
+  }
+
+  const handleTrackClick = (e) => {
+    if (!trackRef.current || stops.length >= 6 || draggingStop !== null) return
+    if (e.target !== trackRef.current) return
+    const rect = trackRef.current.getBoundingClientRect()
+    const pct = Math.max(0, Math.min(100, Math.round(((e.clientX - rect.left) / rect.width) * 100)))
+    handleAddStop(pct)
+  }
+
   const handleCopyCSS = () => {
-    navigator.clipboard.writeText(`background: ${gradientString};`)
-    onCopyHex(gradientString) // Use the toast notification from App.jsx
+    const css = `background: ${gradientString};`
+    navigator.clipboard?.writeText(css)
+    onCopyHex && onCopyHex(css)
+  }
+
+  const handleRandomize = () => {
+    setStops([
+      { color: randomHex(), position: 0 },
+      { color: randomHex(), position: 50 },
+      { color: randomHex(), position: 100 },
+    ])
+    setAngle(Math.floor(Math.random() * 360))
   }
 
   return (
-    <div className="flex flex-col lg:flex-row gap-3 lg:gap-8 animate-fade-in">
-      {/* Left: Controls */}
-      <div className="w-full lg:w-96 space-y-4 lg:space-y-6">
-        <div className="p-6 bg-[var(--color-surface-container-low)] rounded-2xl shadow-md">
-          <div className="flex items-center justify-between mb-6">
-            <label className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider">Gradient Stops</label>
-            <button 
-              onClick={handleAddStop}
-              disabled={stops.length >= 5}
-              className="text-xs font-bold text-[var(--color-text-accent)] hover:text-[var(--color-text-accent-faint)] disabled:opacity-30 transition-colors"
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-fade-in">
+      {/* LEFT CONTROLS */}
+      <div className="lg:col-span-5 space-y-5">
+        <div className="panel p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-[var(--color-primary)] uppercase tracking-widest">Mode</span>
+            <button onClick={handleRandomize} className="text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] transition-colors">
+              Randomize
+            </button>
+          </div>
+
+          <div className="grid grid-cols-4 gap-1.5 bg-[var(--color-surface-base)] p-1 rounded-xl border border-[var(--color-border-ghost)]">
+            {GRADIENT_MODES.map(m => (
+              <button
+                key={m.id}
+                onClick={() => setMode(m.id)}
+                className={`py-1.5 rounded-lg text-xs font-medium transition-all ${
+                  mode === m.id
+                    ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)] font-semibold'
+                    : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          {mode !== 'mesh' && (
+            <label className="flex items-center justify-between text-xs text-[var(--color-text-secondary)] pt-1 cursor-pointer">
+              <span>Perceptual OKLCH interpolation</span>
+              <input
+                type="checkbox"
+                checked={useOklch}
+                onChange={(e) => setUseOklch(e.target.checked)}
+                className="accent-[var(--color-primary)]"
+              />
+            </label>
+          )}
+        </div>
+
+        {/* STOPS */}
+        <div className="panel p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-[var(--color-primary)] uppercase tracking-widest">Stops ({stops.length}/6)</span>
+            <button
+              onClick={() => handleAddStop()}
+              disabled={stops.length >= 6}
+              className="text-xs font-semibold text-[var(--color-text-accent)] hover:opacity-80 disabled:opacity-30"
             >
               + Add Stop
             </button>
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             {stops.map((stop, i) => (
-              <div key={i} className="flex items-center gap-3 bg-[var(--color-surface-container)] p-3 rounded-xl shadow-sm group">
-                <input 
-                  type="color" 
-                  value={stop.color} 
-                  onChange={(e) => handleUpdateStop(i, { color: e.target.value })}
-                  className="w-10 h-10 rounded-lg cursor-pointer"
+              <div key={i} className="flex items-center gap-3 bg-[var(--color-surface-base)] p-2.5 rounded-xl border border-[var(--color-border-ghost)] group">
+                <input
+                  type="color"
+                  value={stop.color}
+                  onChange={(e) => handleUpdateStop(i, { color: e.target.value.toUpperCase() })}
+                  className="w-8 h-8 rounded-lg cursor-pointer shrink-0"
                 />
-                <div className="flex-1">
-                  <input 
-                    type="range" 
-                    min="0" 
-                    max="100" 
-                    value={stop.position} 
-                    onChange={(e) => handleUpdateStop(i, { position: parseInt(e.target.value) })}
-                    className="w-full accent-[var(--color-primary)]"
-                  />
-                </div>
-                <span className="text-[10px] font-mono text-[var(--color-primary)] w-8">{stop.position}%</span>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={stop.position}
+                  onChange={(e) => handleUpdateStop(i, { position: parseInt(e.target.value, 10) })}
+                  className="flex-1"
+                />
+                <span className="text-[11px] font-mono tabular-nums text-[var(--color-text-secondary)] w-9 text-right">{stop.position}%</span>
                 {stops.length > 2 && (
-                  <button 
+                  <button
                     onClick={() => handleRemoveStop(i)}
-                    className="p-1 text-[var(--color-primary)] hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all"
+                    className="text-[var(--color-text-tertiary)] hover:text-[var(--color-error)] p-1 transition-colors"
+                    aria-label="Remove stop"
                   >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
                   </button>
                 )}
               </div>
@@ -86,70 +175,81 @@ export default function GradientPanel({ palette, onApplyPalette, onCopyHex }) {
           </div>
         </div>
 
-        <div className="p-6 bg-[var(--color-surface-container-low)]/95 rounded-2xl border border-[var(--color-border-ghost)] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-          <div className="flex items-center justify-between mb-4">
-            <label className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider">Angle</label>
-            <span className="text-xs font-mono text-[var(--color-text-accent)] bg-[var(--color-surface-accent)] px-2 py-0.5 rounded">{angle}°</span>
+        {(mode === 'linear' || mode === 'conic') && (
+          <div className="panel p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-[var(--color-primary)] uppercase tracking-widest">Angle</span>
+              <span className="text-xs font-mono tabular-nums text-[var(--color-primary)] bg-[var(--color-surface-accent)] px-2 py-0.5 rounded">{angle}°</span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="360"
+              value={angle}
+              onChange={(e) => setAngle(parseInt(e.target.value, 10))}
+            />
+            <div className="grid grid-cols-4 gap-1.5">
+              {[0, 45, 90, 135, 180, 225, 270, 315].map(a => (
+                <button
+                  key={a}
+                  onClick={() => setAngle(a)}
+                  className={`text-[11px] font-mono py-1 rounded-lg border transition-all ${angle === a ? 'btn-primary border-transparent' : 'btn-outline'}`}
+                >
+                  {a}°
+                </button>
+              ))}
+            </div>
           </div>
-          <input 
-            type="range" 
-            min="0" 
-            max="360" 
-            value={angle} 
-            onChange={(e) => setAngle(parseInt(e.target.value))}
-            className="w-full accent-[var(--color-primary)]"
-          />
-          <div className="grid grid-cols-4 gap-2 mt-4">
-            {[0, 45, 90, 135, 180, 225, 270, 315].map(a => (
-              <button 
-                key={a}
-                onClick={() => setAngle(a)}
-                className={`text-[10px] font-bold py-1 rounded border transition-all ${angle === a ? 'btn-primary' : 'btn-outline'}`}
-              >
-                {a}°
-              </button>
+        )}
+      </div>
+
+      {/* RIGHT PREVIEW + INTERACTIVE STOP TRACK */}
+      <div className="lg:col-span-7 panel p-6 flex flex-col justify-between gap-5">
+        <div
+          className="w-full min-h-[320px] flex-1 rounded-2xl shadow-xl border border-white/10 transition-all duration-300"
+          style={{ background: gradientString }}
+        />
+
+        {/* Draggable Interactive Stop Track */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-[11px] text-[var(--color-text-tertiary)]">
+            <span>Interactive Stop Track</span>
+            <span>Click bar to add · Drag pins to slide</span>
+          </div>
+          <div
+            ref={trackRef}
+            onClick={handleTrackClick}
+            onPointerMove={handleTrackPointerMove}
+            onPointerUp={() => setDraggingStop(null)}
+            onPointerLeave={() => setDraggingStop(null)}
+            className="relative h-7 rounded-xl cursor-copy border border-white/15 select-none touch-none"
+            style={{ background: `linear-gradient(90deg, ${stopsCss})` }}
+          >
+            {stops.map((s, i) => (
+              <button
+                key={i}
+                onPointerDown={(e) => {
+                  e.stopPropagation()
+                  e.currentTarget.setPointerCapture?.(e.pointerId)
+                  setDraggingStop(i)
+                }}
+                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-5 rounded-full border-2 border-white shadow-md cursor-ew-resize hover:scale-110 transition-transform"
+                style={{ left: `${s.position}%`, background: s.color }}
+                title={`${s.color} (${s.position}%)`}
+                aria-label={`Drag stop ${i + 1}`}
+              />
             ))}
           </div>
         </div>
-      </div>
 
-      {/* Right: Preview */}
-      <div className="flex-1 space-y-6">
-        <div className="p-8 bg-[var(--color-surface-container-low)] rounded-3xl shadow-lg overflow-hidden flex flex-col h-full">
-           <h3 className="text-xl font-bold text-white mb-6">Preview</h3>
-           
-           <div 
-             className="flex-1 w-full min-h-[300px] rounded-2xl shadow-2xl relative group"
-             style={{ background: gradientString }}
-           >
-              <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/20">
-                <button 
-                  onClick={handleCopyCSS}
-                  className="btn btn-primary"
-                >
-                  Copy CSS
-                </button>
-              </div>
-           </div>
-
-           <div className="mt-8 p-4 rounded-xl font-mono text-[11px] text-[var(--color-text-accent-faint)] overflow-x-auto whitespace-nowrap scrollbar-hide shadow-inner" style={{ background: 'var(--color-surface-container)' }}>
-             {`background: ${gradientString};`}
-           </div>
-
-           <div className="mt-8 flex flex-wrap gap-4 pt-8 border-t border-[var(--color-border-primary)] mt-auto">
-             <button 
-                onClick={() => onApplyPalette(stops.map(s => s.color))}
-               className="btn btn-primary"
-             >
-               Apply Colors to Palette
-             </button>
-             <button 
-                onClick={() => setStops(palette.slice(0, 5).map((c, i) => ({ color: c, position: Math.round((i / (Math.min(palette.length, 5) - 1)) * 100) })))}
-                className="btn btn-outline"
-             >
-               Import From Palette
-             </button>
-           </div>
+        {/* Live CSS Code Bar */}
+        <div className="p-3.5 rounded-xl bg-[var(--color-surface-base)] border border-[var(--color-border-ghost)] flex items-center justify-between gap-3">
+          <code className="text-xs font-mono text-[var(--color-text-secondary)] truncate">
+            background: {gradientString};
+          </code>
+          <button onClick={handleCopyCSS} className="btn btn-primary text-xs px-4 py-1.5 shrink-0">
+            Copy CSS
+          </button>
         </div>
       </div>
     </div>
@@ -157,8 +257,6 @@ export default function GradientPanel({ palette, onApplyPalette, onCopyHex }) {
 }
 
 GradientPanel.propTypes = {
-  palette: PropTypes.arrayOf(PropTypes.string).isRequired,
-  onApplyPalette: PropTypes.func.isRequired,
-  onCopyHex: PropTypes.func.isRequired,
+  palette: PropTypes.arrayOf(PropTypes.string),
+  onCopyHex: PropTypes.func,
 }
-

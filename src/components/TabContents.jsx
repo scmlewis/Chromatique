@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
 import PropTypes from 'prop-types'
-import TabNav from './TabNav'
 import HSLPanel from './HSLPanel'
 import HarmonyPanel from './HarmonyPanel'
 import BlindnessSimulator from './BlindnessSimulator'
@@ -12,12 +11,38 @@ import ColorBlender from './ColorBlender'
 import PresetPalettes from './PresetPalettes'
 import AboutPanel from './AboutPanel'
 import PaletteCard from './PaletteCard'
-import Toast from './Toast'
-import { getColorName } from '../utils/colorNames'
-import { PALETTE_CARD_ANIMATION_DELAY_MS } from '../constants'
+import StudioDock from './StudioDock'
+import UIVisualizer from './UIVisualizer'
+import ExportModal from './ExportModal'
 
 export default function TabContents(props) {
-  const { tab, onToolChange, palette, locks, favorites, toast, onToggleLock, onUpdateColor, onReorderPalette, onCopy, onSaveFavorite, onExportJSON, onLoadFavorite, onRemoveFavorite, onRenameFavorite, onCloseToast, onUndoSave, onGeneratePalette, count, setCount, genMode, setGenMode, settings, onApplyPalette, onApplyAndLock, isGenerating } = props
+  const {
+    tab,
+    onToolChange,
+    palette,
+    locks,
+    favorites,
+    onToggleLock,
+    onUpdateColor,
+    onReorderPalette,
+    onInsertColorAt,
+    onRemoveColorAt,
+    onCopy,
+    onSaveFavorite,
+    onExportJSON,
+    onLoadFavorite,
+    onRemoveFavorite,
+    onRenameFavorite,
+    onGeneratePalette,
+    count,
+    setCount,
+    genMode,
+    setGenMode,
+    settings,
+    onApplyPalette,
+    isGenerating,
+  } = props
+
   const [copiedFav, setCopiedFav] = useState(null)
   const [openMenuFav, setOpenMenuFav] = useState(null)
   const [renamingId, setRenamingId] = useState(null)
@@ -26,25 +51,27 @@ export default function TabContents(props) {
   const [extractedName, setExtractedName] = useState('')
   const [showLoadConfirm, setShowLoadConfirm] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
-  const [sortBy, setSortBy] = useState('newest') // 'newest', 'oldest', 'name'
+  const [sortBy, setSortBy] = useState('newest')
   const [showSaveModal, setShowSaveModal] = useState(false)
   const [showExportModal, setShowExportModal] = useState(false)
   const [modalColors, setModalColors] = useState([])
   const [modalName, setModalName] = useState('')
   const [modalTags, setModalTags] = useState('')
   const [filterTag, setFilterTag] = useState('')
+  const [dragIdx, setDragIdx] = useState(null)
+  const [dragOverIdx, setDragOverIdx] = useState(null)
 
-  // Filter and sort favorites
   const allTags = Array.from(new Set((favorites || []).flatMap(f => f.tags || []))).sort()
 
   const filteredFavorites = (favorites || [])
     .filter(f => {
       if (!searchQuery) return true
       const q = searchQuery.toLowerCase()
-      const matchesName = f.name?.toLowerCase().includes(q)
-      const matchesColor = f.colors.some(c => c.toLowerCase().includes(q))
-      const matchesTag = f.tags?.some(t => t.toLowerCase().includes(q))
-      return matchesName || matchesColor || matchesTag
+      return (
+        f.name?.toLowerCase().includes(q) ||
+        f.colors.some(c => c.toLowerCase().includes(q)) ||
+        f.tags?.some(t => t.toLowerCase().includes(q))
+      )
     })
     .filter(f => !filterTag || (f.tags && f.tags.includes(filterTag)))
     .sort((a, b) => {
@@ -57,15 +84,13 @@ export default function TabContents(props) {
   function downloadPalettePNG(colors, filename) {
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d')
-    const size = 200
+    const size = 240
     canvas.width = colors.length * size
     canvas.height = size
-    
     colors.forEach((color, i) => {
       ctx.fillStyle = color
       ctx.fillRect(i * size, 0, size, size)
     })
-    
     const link = document.createElement('a')
     link.download = `${filename}.png`
     link.href = canvas.toDataURL('image/png')
@@ -82,747 +107,469 @@ export default function TabContents(props) {
 
   function headerFor(tabKey) {
     switch (tabKey) {
+      case 'visualizer':
+        return { title: 'Live UI Previewer', desc: 'Test your active palette on real interactive interfaces and shuffle roles live.' }
       case 'hsl':
-        return {
-          title: 'HSL Adjuster',
-          desc: 'Fine-tune your colors using Hue, Saturation, and Lightness sliders.'
-        }
+        return { title: 'HSL Adjuster', desc: 'Fine-tune your colors using Hue, Saturation, and Lightness sliders.' }
       case 'palette':
-        return {
-          title: 'Palette Generator',
-          desc: 'Generate, lock, and reorder colors to create your perfect theme.'
-        }
+        return { title: 'Palette Studio', desc: 'Generate, lock, drag, and refine colors on a full-bleed canvas.' }
       case 'harmony':
-        return {
-          title: 'Harmony Finder',
-          desc: 'Discover beautiful color relationships based on classic color theory.'
-        }
+        return { title: 'Interactive Harmony Wheel', desc: 'Drag the hue ring to explore geometric color relationships in real time.' }
       case 'blindness':
-        return {
-          title: 'Accessibility Simulator',
-          desc: 'Preview how your colors appear to users with different types of color vision deficiency.'
-        }
+        return { title: 'Accessibility Simulator', desc: 'Preview how your palette appears under different color vision deficiencies.' }
       case 'gradient':
-        return {
-          title: 'Gradient Maker',
-          desc: 'Create smooth, modern gradients and export them as CSS or images.'
-        }
+        return { title: 'Gradient & Mesh Maker', desc: 'Craft linear, radial, conic, and mesh gradients with OKLCH interpolation.' }
       case 'favorites':
-        return {
-          title: 'Saved Palettes',
-          desc: 'Your collection of curated palettes, ready for export and reuse.'
-        }
+        return { title: 'Saved Palettes', desc: 'Your curated collection of palettes, searchable and ready to export.' }
       case 'image':
-        return {
-          title: 'Image Extractor',
-          desc: 'Upload an image and we\'ll extract the most prominent colors for you.'
-        }
+        return { title: 'Image Extractor', desc: 'Drop any image to pull its dominant palette directly into the studio.' }
       case 'contrast':
-        return {
-          title: 'Contrast Checker',
-          desc: 'Check WCAG contrast ratios between foreground and background colors.'
-        }
+        return { title: 'Contrast Matrix & Auto-Fix', desc: 'Audit WCAG AA/AAA compliance across your entire palette and auto-fix contrast.' }
       case 'tints':
-        return {
-          title: 'Tints & Shades',
-          desc: 'Generate a full tonal scale from any base color.'
-        }
+        return { title: 'Tints & Shades', desc: 'Generate a full perceptual tonal scale from any base color.' }
       case 'blender':
-        return {
-          title: 'Color Blender',
-          desc: 'Mix two colors together and generate smooth blend ramps.'
-        }
+        return { title: 'Color Blender', desc: 'Mix two colors together and generate smooth blend ramps.' }
       case 'presets':
-        return {
-          title: 'Industry Presets',
-          desc: 'Ready-made palettes curated for SaaS, healthcare, finance, e-commerce, creative, and gaming.'
-        }
+        return { title: 'Industry Presets', desc: 'Ready-made palettes curated for SaaS, healthcare, finance, creative, and gaming.' }
       case 'about':
-        return {
-          title: 'About',
-          desc: 'Learn about Chromatique and its creator.'
-        }
+        return { title: 'About Chromatique', desc: 'Studio details, philosophy, and keyboard shortcuts.' }
       default:
-        return { title: 'Tool', desc: 'Description' }
+        return { title: 'Tool', desc: '' }
     }
   }
 
   const h = headerFor(tab)
 
   return (
-    <div className="animate-fade-in">
-      {/* Tab header + description */}
-      <div className="mb-6 px-6 py-5 rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-3" style={{ background: 'var(--color-surface-raised)', border: '1px solid var(--color-border-ghost)' }}>
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight" style={{ color: 'var(--color-text-primary)' }}>{h.title}</h2>
-          <p className="text-sm max-w-2xl mt-1.5 leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>{h.desc}</p>
-        </div>
-      </div>
-
-      {tab === 'hsl' && (
-        <section id="panel-hsl" role="tabpanel">
-          <HSLPanel onRequestSave={(colors) => { setModalColors(colors); setModalName(''); setShowSaveModal(true) }} onRequestExport={(colors) => { setModalColors(colors); setShowExportModal(true) }} onCopyHex={onCopy} settings={settings} />
-        </section>
-      )}
-
-      {tab === 'palette' && (
-        <section id="panel-palette" role="tabpanel" className="mb-0">
-          <div className="mb-6 panel p-4 rounded-2xl flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[10px] font-semibold text-[var(--color-text-accent-muted)] uppercase tracking-widest px-0.5">Colors</span>
-                <div className="flex items-center gap-3">
-                   <input
-                    aria-label="Number of colors"
-                    type="range"
-                    min={3}
-                    max={10}
-                    value={count}
-                    onChange={e => setCount(Number(e.target.value))}
-                    className="accent-[var(--color-primary)] w-28 h-1.5"
+    <>
+      {/* ================================================================
+          HERO MODE: FULL-BLEED CANVAS PALETTE STUDIO
+         ================================================================ */}
+      {tab === 'palette' ? (
+        <section id="panel-palette" role="tabpanel" className="relative w-full h-[100dvh] flex flex-col md:flex-row overflow-hidden">
+          {palette && palette.length > 0 ? (
+            palette.map((c, i) => {
+              const isHighCount = palette.length > 6
+              const canInsert = palette.length < 10 && i < palette.length - 1
+              return (
+                <div
+                  key={`palette-card-${i}`}
+                  className="relative flex-1 min-h-[112px] md:min-h-0 md:h-full md:min-w-[56px] transition-all duration-300"
+                >
+                  <PaletteCard
+                    color={c}
+                    locked={!!(locks && locks[i])}
+                    onToggleLock={() => onToggleLock(i)}
+                    onColorChange={(newColor) => onUpdateColor && onUpdateColor(i, newColor)}
+                    onCopy={() => onCopy(c)}
+                    delay={i * 35}
+                    settings={settings}
+                    isCompact={isHighCount}
+                    onMoveUp={i > 0 ? () => handleMoveColor(i, 'up') : null}
+                    onMoveDown={i < palette.length - 1 ? () => handleMoveColor(i, 'down') : null}
+                    canRemove={palette.length > 2}
+                    onRemove={onRemoveColorAt ? () => onRemoveColorAt(i) : null}
+                    isDragging={dragIdx === i}
+                    isDragOver={dragOverIdx === i && dragIdx !== i}
+                    onDragStart={() => setDragIdx(i)}
+                    onDragOver={(e) => { e.preventDefault(); setDragOverIdx(i) }}
+                    onDragLeave={() => setDragOverIdx(null)}
+                    onDrop={(e) => {
+                      e.preventDefault()
+                      if (dragIdx !== null && dragIdx !== i && onReorderPalette) {
+                        onReorderPalette(dragIdx, i)
+                      }
+                      setDragIdx(null)
+                      setDragOverIdx(null)
+                    }}
+                    onDragEnd={() => { setDragIdx(null); setDragOverIdx(null) }}
                   />
-                   <span className="font-mono text-[var(--color-text-accent)] bg-[var(--color-surface-accent)] px-3 py-1 rounded-lg text-xs font-bold">{count}</span>
-                </div>
-              </div>
 
-              <div className="h-6 w-[1px] bg-[var(--color-border-primary)] mx-1 hidden md:block" />
-
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[10px] font-semibold text-[var(--color-text-accent-muted)] uppercase tracking-widest px-0.5">Method</span>
-                <select 
-                  value={genMode} 
-                  onChange={(e) => setGenMode(e.target.value)}
-                  className="bg-[var(--color-surface-container-low)] text-[var(--color-primary)] text-[11px] font-bold rounded-lg px-3 py-1 outline-none focus:bg-[var(--color-surface-container-high)] transition-all cursor-pointer"
-                >
-                  <option value="random">Random</option>
-                  <option value="complementary">Complementary</option>
-                  <option value="analogous">Analogous</option>
-                  <option value="triadic">Triadic</option>
-                  <option value="split-complementary">Split-Comp</option>
-                  <option value="tetradic">Tetradic</option>
-                  <option value="monochromatic">Mono</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <button 
-                onClick={() => onGeneratePalette && onGeneratePalette()} 
-                className="btn btn-primary text-sm active:scale-95 disabled:opacity-50" 
-                disabled={isGenerating}
-              >
-                {isGenerating ? 'Generating...' : 'Generate New'}
-              </button>
-              <button onClick={() => { setModalColors(palette); setModalName(''); setShowSaveModal(true) }} className="btn btn-outline">Save</button>
-              <button onClick={() => { setModalColors(palette); setShowExportModal(true) }} className="btn btn-outline">Export</button>
-            </div>
-          </div>
-
-          <div className="flex flex-col md:flex-row gap-3 md:gap-2 w-full h-auto md:h-[480px] min-h-0 p-4 rounded-xl" style={{ background: 'var(--color-surface-raised)', border: '1px solid var(--color-border-ghost)' }}>
-            {palette && palette.length > 0 ? (
-              palette.map((c, i) => {
-                const isHighCount = palette.length > 6
-                
-                return (
-                  <div 
-                    className="relative overflow-hidden w-full h-[220px] sm:h-[240px] md:w-auto md:h-auto md:flex-1 md:min-h-0 md:min-w-[40px] animate-card-pop"
-                    key={`palette-card-${i}`}
-                  >
-                      <PaletteCard
-                        color={c}
-                        locked={!!(locks && locks[i])}
-                        onToggleLock={() => onToggleLock(i)}
-                        onColorChange={(newColor) => onUpdateColor && onUpdateColor(i, newColor)}
-                        onCopy={() => onCopy(c)}
-                        delay={i * 50}
-                        settings={settings}
-                        isCompact={isHighCount}
-                        onMoveUp={i > 0 ? () => handleMoveColor(i, 'up') : null}
-                        onMoveDown={i < palette.length - 1 ? () => handleMoveColor(i, 'down') : null}
-                      />
-                  </div>
-                );
-              })
-            ) : (
-              <div className="col-span-full py-20 text-center text-[var(--color-text-accent-faint)] w-full rounded-3xl" style={{ background: 'var(--color-surface-raised)' }}>
-                <div className="mb-4 text-4xl">🎨</div>
-                <p>No colors generated yet.</p>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {tab === 'image' && (
-        <section id="panel-image" role="tabpanel" className="mb-8">
-          <ImageUploader onExtract={(cols) => { setExtractedColors(cols); setExtractedName(''); }} />
-          {extractedColors && extractedColors.length > 0 && (
-            <div className="mt-8 p-6 bg-[var(--color-surface-container-low)] rounded-2xl shadow-md animate-pop">
-              <h3 className="text-lg font-bold text-white mb-4">Extracted Colors</h3>
-              <div className="flex gap-3 flex-wrap mb-6">
-                {extractedColors.map((c, i) => (
-                  <div key={i} className="w-16 h-16 rounded-xl shadow-lg cursor-pointer hover:scale-110 transition-transform" style={{ background: c }} />
-                ))}
-              </div>
-              <div className="flex flex-col sm:flex-row gap-4 items-end">
-                <div className="flex-1 w-full">
-                  <label className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider mb-2 block">Palette Name</label>
-                  <input value={extractedName} onChange={e => setExtractedName(e.target.value)} placeholder="Summer Sunset, etc." className="bg-[var(--color-surface-container-low)] p-3 rounded-xl text-sm w-full outline-none focus:bg-[var(--color-surface-container-high)] transition-all" />
-                </div>
-                <div className="flex gap-2 w-full sm:w-auto">
-                  <button className="btn btn-primary px-4 py-3 flex-1 sm:flex-none" onClick={() => { onApplyPalette && onApplyPalette(extractedColors); onToolChange && onToolChange('palette') }}>Apply</button>
-                  <button className="btn bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 px-4 py-3 rounded-xl font-semibold flex-1 sm:flex-none" onClick={() => { onSaveFavorite && onSaveFavorite(extractedColors, extractedName); setExtractedColors([]); setExtractedName('') }}>Save Fav</button>
-                </div>
-              </div>
-            </div>
-          )}
-        </section>
-      )}
-
-      {tab === 'harmony' && (
-        <section id="panel-harmony" role="tabpanel">
-          <HarmonyPanel 
-            baseColor={palette[0] || '#d4af37'} 
-            onApplyPalette={(colors) => { onApplyPalette(colors); onToolChange('palette') }}
-            onSaveFavorite={onSaveFavorite}
-            onCopyHex={onCopy}
-          />
-        </section>
-      )}
-
-      {tab === 'blindness' && (
-        <section id="panel-blindness" role="tabpanel">
-          <BlindnessSimulator palette={palette} />
-        </section>
-      )}
-
-      {tab === 'gradient' && (
-        <section id="panel-gradient" role="tabpanel">
-          <GradientPanel 
-            palette={palette} 
-            onApplyPalette={(colors) => { onApplyPalette(colors); onToolChange('palette') }}
-            onCopyHex={onCopy}
-          />
-        </section>
-      )}
-
-      {tab === 'contrast' && (
-        <section id="panel-contrast" role="tabpanel">
-          <ContrastChecker palette={palette} onCopyHex={onCopy} />
-        </section>
-      )}
-
-      {tab === 'tints' && (
-        <section id="panel-tints" role="tabpanel">
-          <TintShadeGenerator palette={palette} onCopyHex={onCopy} onSaveFavorite={onSaveFavorite} />
-        </section>
-      )}
-
-      {tab === 'blender' && (
-        <section id="panel-blender" role="tabpanel">
-          <ColorBlender palette={palette} onCopyHex={onCopy} onSaveFavorite={onSaveFavorite} />
-        </section>
-      )}
-
-      {tab === 'presets' && (
-        <section id="panel-presets" role="tabpanel">
-          <PresetPalettes onApplyPalette={onApplyPalette} onCopyHex={onCopy} />
-        </section>
-      )}
-
-      {tab === 'about' && (
-        <AboutPanel />
-      )}
-
-      {/* Save Modal */}
-      {showSaveModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setShowSaveModal(false)} />
-          <div className="relative z-60 w-full max-w-lg p-6 bg-[var(--color-surface-dim)] rounded-md shadow-lg text-[var(--color-on-surface-variant)]">
-            <h3 className="text-lg font-semibold mb-2">Save Palette</h3>
-            <p className="tab-desc mb-4">Give this palette a name and optionally add tags.</p>
-            <input 
-              value={modalName} 
-              onChange={e => setModalName(e.target.value)} 
-              placeholder="My Palette name" 
-              className="input-field w-full mb-3" 
-            />
-            <input 
-              value={modalTags} 
-              onChange={e => setModalTags(e.target.value)} 
-              placeholder="Tags (comma-separated, e.g. dark, modern, blue)" 
-              className="input-field w-full mb-4" 
-            />
-            <div className="flex justify-end gap-3">
-              <button className="btn btn-ghost" onClick={() => setShowSaveModal(false)}>Cancel</button>
-              <button className="btn btn-primary" onClick={() => { 
-                const tags = modalTags.split(',').map(t => t.trim()).filter(t => t)
-                onSaveFavorite && onSaveFavorite(modalColors, modalName, tags); 
-                setShowSaveModal(false);
-                setModalTags('');
-              }}>Save</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Export Modal */}
-      {showExportModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setShowExportModal(false)} />
-          <div className="relative z-60 w-full max-w-2xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 bg-[var(--color-surface-dim)] rounded-md shadow-lg text-[var(--color-on-surface-variant)]">
-            <h3 className="text-2xl font-bold mb-2">Export Palette</h3>
-            <p className="text-sm text-[var(--color-text-accent-muted)] mb-6">Choose an export format for the current palette.</p>
-            
-            {/* Structured Data Section */}
-            <div className="mb-6">
-              <h4 className="text-sm font-semibold text-[var(--color-text-accent-muted)] mb-3 uppercase tracking-wider">Structured Data</h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <button 
-                  className="export-format-card" 
-                  onClick={() => { onExportJSON && onExportJSON(modalColors); setShowExportModal(false) }}
-                >
-                  <div className="font-semibold text-white">JSON File</div>
-                  <p className="text-xs text-[var(--color-text-accent-faint)] mt-1">Download as a JSON file</p>
-                </button>
-                <button 
-                  className="export-format-card" 
-                  onClick={() => { const cssVars = modalColors.map((c, i) => `--color-${i+1}: ${c};`).join('\n'); navigator.clipboard.writeText(cssVars); setShowExportModal(false) }}
-                >
-                  <div className="font-semibold text-white">CSS Variables</div>
-                  <p className="text-xs text-[var(--color-text-accent-faint)] mt-1">Copy to clipboard</p>
-                </button>
-                <button 
-                  className="export-format-card" 
-                  onClick={() => {
-                    const scss = `$palette: (\n${modalColors.map((c,i)=>`  "color-${i+1}": ${c}`).join(',\n')}\n);`
-                    navigator.clipboard.writeText(scss); setShowExportModal(false)
-                  }}
-                >
-                  <div className="font-semibold text-white">SCSS Map</div>
-                  <p className="text-xs text-[var(--color-text-accent-faint)] mt-1">Copy to clipboard</p>
-                </button>
-                <button 
-                  className="export-format-card" 
-                  onClick={() => {
-                    const tailwind = `module.exports = {\n  theme: {\n    extend: {\n      colors: {\n${modalColors.map((c,i)=>`        'palette-${i+1}': '${c}',`).join('\n')}\n      }\n    }\n  }\n}`
-                    navigator.clipboard.writeText(tailwind); setShowExportModal(false)
-                  }}
-                >
-                  <div className="font-semibold text-white">Tailwind Config</div>
-                  <p className="text-xs text-[var(--color-text-accent-faint)] mt-1">Copy to clipboard</p>
-                </button>
-                <button 
-                  className="export-format-card" 
-                  onClick={() => {
-                    const roles = ['primary', 'secondary', 'accent', 'neutral', 'surface', 'text', 'success', 'warning', 'error']
-                    const tokens = modalColors.map((c, i) => `  --color-${roles[i] || `extra-${i + 1}`}: ${c};`).join('\n')
-                    const css = `:root {\n${tokens}\n}`
-                    navigator.clipboard.writeText(css); setShowExportModal(false)
-                  }}
-                >
-                  <div className="font-semibold text-white">Semantic Tokens</div>
-                  <p className="text-xs text-[var(--color-text-accent-faint)] mt-1">CSS variables with role names</p>
-                </button>
-              </div>
-            </div>
-            
-            {/* Quick Copy Section */}
-            <div className="mb-6">
-              <h4 className="text-sm font-semibold text-[var(--color-text-accent-muted)] mb-3 uppercase tracking-wider">Quick Copy</h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <button 
-                  className="export-format-card" 
-                  onClick={() => { navigator.clipboard.writeText(modalColors.join('\n')); setShowExportModal(false) }}
-                >
-                  <div className="font-semibold text-white">HEX List</div>
-                  <p className="text-xs text-[var(--color-text-accent-faint)] mt-1">Copy to clipboard</p>
-                </button>
-                <button 
-                  className="export-format-card" 
-                  onClick={() => {
-                    const swatchW = 120, swatchH = 120, pad = 16
-                    const totalW = modalColors.length * swatchW + pad * 2
-                    const totalH = swatchH + pad * 2 + 32
-                    let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}">\n`
-                    svg += `  <rect width="${totalW}" height="${totalH}" fill="#1a1110" rx="12"/>\n`
-                    modalColors.forEach((c, i) => {
-                      const x = pad + i * swatchW
-                      svg += `  <rect x="${x}" y="${pad}" width="${swatchW - 4}" height="${swatchH}" fill="${c}" rx="8"/>\n`
-                      svg += `  <text x="${x + (swatchW - 4) / 2}" y="${pad + swatchH + 18}" text-anchor="middle" fill="#a09493" font-family="monospace" font-size="10">${c}</text>\n`
-                    })
-                    svg += `</svg>`
-                    navigator.clipboard.writeText(svg); setShowExportModal(false)
-                  }}
-                >
-                  <div className="font-semibold text-white">SVG Swatch</div>
-                  <p className="text-xs text-[var(--color-text-accent-faint)] mt-1">Copy SVG to clipboard</p>
-                </button>
-              </div>
-            </div>
-            
-            <div className="flex justify-end mt-6 pt-4 border-t border-[var(--color-border-primary)]">
-              <button className="btn btn-ghost" onClick={() => setShowExportModal(false)}>Close</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {tab === 'favorites' && (
-        <section id="panel-favorites" role="tabpanel" aria-label="Favorites" className="mb-8">
-          {favorites && favorites.length > 0 && (
-            <div className="tab-desc mb-4">
-              {filteredFavorites.length} of {favorites.length} palette{favorites.length !== 1 ? 's' : ''}
-            </div>
-          )}
-
-          {/* Search and Filter Controls */}
-          {favorites && favorites.length > 0 && (
-            <div className="mb-4 flex flex-col sm:flex-row gap-3">
-              {/* Search input */}
-              <div className="flex-1 relative">
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search palettes by name or color..."
-                  className="input-field w-full pl-10"
-                />
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 absolute left-3 top-2.5 text-[var(--color-text-accent-faint)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-                {searchQuery && (
-                  <button
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-3 top-2.5 text-[var(--color-text-accent-faint)] hover:text-[var(--color-text-accent)]"
-                    aria-label="Clear search"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-                    </svg>
-                  </button>
-                )}
-              </div>
-
-              {/* Sort dropdown */}
-              <div className="relative">
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className="input-field pr-10 appearance-none cursor-pointer"
-                >
-                  <option value="newest">Newest First</option>
-                  <option value="oldest">Oldest First</option>
-                  <option value="name">Name (A-Z)</option>
-                </select>
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 absolute right-3 top-2.5 text-[var(--color-text-accent-faint)] pointer-events-none" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
-                </svg>
-              </div>
-            </div>
-          )}
-
-          {/* Tag filters */}
-          {allTags.length > 0 && (
-            <div className="mb-4 flex flex-wrap gap-2 items-center">
-              <span className="text-sm text-[var(--color-text-accent-faint)]">Filter by tag:</span>
-              <button
-                onClick={() => setFilterTag('')}
-                className={`tag-chip ${!filterTag ? 'tag-chip-active' : ''}`}
-              >
-                All
-              </button>
-              {allTags.map(tag => (
-                <button
-                  key={tag}
-                  onClick={() => setFilterTag(filterTag === tag ? '' : tag)}
-                  className={`tag-chip ${filterTag === tag ? 'tag-chip-active' : ''}`}
-                >
-                  {tag}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* No results message */}
-          {filteredFavorites.length === 0 && searchQuery && (
-            <div className="text-center py-8 text-[var(--color-text-accent-faint)]">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 mx-auto mb-3 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-              <p>No palettes found matching "{searchQuery}"</p>
-              <button
-                onClick={() => setSearchQuery('')}
-                className="mt-2 text-[var(--color-text-accent-faint)] hover:text-[var(--color-text-accent)] text-sm"
-              >
-                Clear search
-              </button>
-            </div>
-          )}
-
-          {/* Favorites grid */}
-          <div className="flex gap-3 flex-wrap">
-            {filteredFavorites.length > 0 ? filteredFavorites.map(f => (
-              <div key={f.id} className="fav-card" onClick={() => setShowLoadConfirm(f)}>
-                <div className="btn-wrap absolute -top-2.5 -right-2.5">
-                  <button
-                    onClick={(e) => { e.stopPropagation(); setRenamingId(f.id); setRenamingText(f.name || ''); setOpenMenuFav(null) }}
-                    title="Rename palette"
-                    className="icon-btn hover:bg-[var(--color-surface-accent-strong)]"
-                    aria-label="Rename palette"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-white" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25z" />
-                      <path d="M20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
-                    </svg>
-                  </button>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); onRemoveFavorite(f.id) }}
-                    title="Remove favorite"
-                    className="icon-btn hover:bg-red-600/80"
-                    aria-label="Remove favorite"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-white" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <path d="M9 3h6l1 2h4v2H4V5h4l1-2zM6 7h12l-1 14a2 2 0 01-2 2H9a2 2 0 01-2-2L6 7z" />
-                    </svg>
-                  </button>
-                  <span className="tooltip">Rename / Remove</span>
-                </div>
-                <div className="mb-2">
-                  {renamingId === f.id ? (
-                    <div className="flex gap-2 items-center mb-2">
-                      <input
-                        type="text"
-                        value={renamingText}
-                        onChange={(e) => setRenamingText(e.target.value)}
-                        onClick={(e) => e.stopPropagation()}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            onRenameFavorite(f.id, renamingText)
-                            setRenamingId(null)
-                          } else if (e.key === 'Escape') {
-                            setRenamingId(null)
-                          }
-                        }}
-                        className="bg-[var(--color-surface-dim)] border border-[var(--color-border-accent)] text-white text-sm px-2 py-1 rounded flex-1 outline-none focus:border-[var(--color-primary)]"
-                        autoFocus
-                      />
+                  {/* HOVER INSERT-BETWEEN '+' BUTTON (OKLCH Midpoint) */}
+                  {canInsert && onInsertColorAt && (
+                    <div className="hidden md:flex absolute top-1/2 -right-4 -translate-y-1/2 z-20 w-8 h-24 items-center justify-center group/ins">
                       <button
-                        onClick={(e) => { e.stopPropagation(); onRenameFavorite(f.id, renamingText); setRenamingId(null) }}
-                        className="btn btn-primary text-xs px-2 py-1"
+                        onClick={(e) => { e.stopPropagation(); onInsertColorAt(i) }}
+                        aria-label={`Insert color between swatch ${i + 1} and ${i + 2}`}
+                        title="Insert blended color here"
+                        className="w-7 h-7 rounded-full glass-pill text-[var(--color-text-primary)] flex items-center justify-center opacity-0 group-hover/ins:opacity-100 focus:opacity-100 transition-all duration-150 hover:scale-110 active:scale-95 text-sm font-bold"
                       >
-                        ✓
+                        +
                       </button>
                     </div>
-                  ) : (
-                    <>
-                      <div className="text-label">{f.name || 'Saved Palette'}</div>
-                      <div className="text-caption mt-0.5">{new Date(Number(f.createdAt || f.id)).toLocaleString()}</div>
-                    </>
                   )}
-                  {/* Tags */}
-                  {f.tags && f.tags.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mt-2">
-                      {f.tags.map((tag, idx) => (
+                </div>
+              )
+            })
+          ) : (
+            <div className="w-full h-full flex flex-col items-center justify-center text-center p-8 bg-[var(--color-surface-base)] text-[var(--color-text-secondary)]">
+              <div className="w-12 h-12 rounded-2xl mb-4 border border-[var(--color-border-accent)] bg-[var(--color-surface-accent)] flex items-center justify-center">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" strokeWidth="1.8">
+                  <rect x="3" y="3" width="18" height="18" rx="3" /><line x1="9" y1="3" x2="9" y2="21" /><line x1="15" y1="3" x2="15" y2="21" />
+                </svg>
+              </div>
+              <p className="text-sm font-medium text-[var(--color-text-primary)]">No colors generated yet.</p>
+              <button onClick={() => onGeneratePalette && onGeneratePalette()} className="btn btn-primary mt-4 text-xs">
+                Generate Palette
+              </button>
+            </div>
+          )}
+
+          {/* FLOATING STUDIO DOCK */}
+          <StudioDock
+            count={count}
+            onChangeCount={setCount}
+            genMode={genMode}
+            onChangeGenMode={setGenMode}
+            onGenerate={onGeneratePalette}
+            isGenerating={isGenerating}
+            onOpenVisualizer={() => onToolChange && onToolChange('visualizer')}
+            onOpenSave={() => { setModalColors(palette); setModalName(''); setShowSaveModal(true) }}
+            onOpenExport={() => { setModalColors(palette); setShowExportModal(true) }}
+          />
+        </section>
+      ) : (
+        /* ================================================================
+           SECONDARY STUDIO VIEWS: FLOATING GLASS WORKBENCH OVER AMBIENT CANVAS
+           ================================================================ */
+        <div className="relative min-h-[100dvh] w-full pt-20 pb-12 px-4 sm:px-6 lg:px-10 overflow-y-auto animate-fade-in">
+          <div className="max-w-6xl mx-auto">
+            {/* Compact Studio Sheet Header */}
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--color-text-primary)]">{h.title}</h2>
+                {h.desc && (
+                  <p className="text-xs sm:text-sm text-[var(--color-text-secondary)] mt-1 max-w-2xl">{h.desc}</p>
+                )}
+              </div>
+              <button
+                onClick={() => onToolChange && onToolChange('palette')}
+                className="glass-pill rounded-xl px-3.5 py-2 text-xs font-medium text-[var(--color-text-primary)] hover:border-[var(--color-border-accent)] transition-all flex items-center gap-2"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" />
+                </svg>
+                <span>Back to Canvas</span>
+              </button>
+            </div>
+
+            {tab === 'visualizer' && (
+              <section id="panel-visualizer" role="tabpanel">
+                <UIVisualizer palette={palette} onCopyHex={onCopy} />
+              </section>
+            )}
+
+            {tab === 'hsl' && (
+              <section id="panel-hsl" role="tabpanel">
+                <HSLPanel
+                  onRequestSave={(colors) => { setModalColors(colors); setModalName(''); setShowSaveModal(true) }}
+                  onRequestExport={(colors) => { setModalColors(colors); setShowExportModal(true) }}
+                  onCopyHex={onCopy}
+                  settings={settings}
+                />
+              </section>
+            )}
+
+            {tab === 'image' && (
+              <section id="panel-image" role="tabpanel" className="mb-8">
+                <ImageUploader onExtract={(cols) => { setExtractedColors(cols); setExtractedName('') }} />
+                {extractedColors && extractedColors.length > 0 && (
+                  <div className="mt-6 panel p-6 animate-pop">
+                    <h3 className="text-base font-bold text-[var(--color-text-primary)] mb-4">Extracted Colors</h3>
+                    <div className="flex gap-3 flex-wrap mb-5">
+                      {extractedColors.map((c, i) => (
                         <button
-                          key={idx}
-                          className="tag-chip"
-                          onClick={(e) => { e.stopPropagation(); setFilterTag(tag) }}
-                          title={`Filter by ${tag}`}
-                        >
-                          {tag}
-                        </button>
+                          key={i}
+                          onClick={() => onCopy && onCopy(c)}
+                          className="w-16 h-16 rounded-xl shadow-md cursor-pointer hover:scale-105 transition-transform ring-1 ring-white/15"
+                          style={{ background: c }}
+                          title={`Copy ${c}`}
+                        />
                       ))}
                     </div>
-                  )}
-                </div>
-                <div className="flex gap-2">
-                  {f.colors.slice(0,6).map((col, idx) => (
-                    <div key={idx} className="w-10 h-10 rounded-sm" style={{ background: col }} />
-                  ))}
-                </div>
-                <div className="mt-3 relative">
-                  <button className="btn btn-ghost text-sm" onClick={(e) => { e.stopPropagation(); setOpenMenuFav(openMenuFav === f.id ? null : f.id) }}>Export ▾</button>
-                  {openMenuFav === f.id && (
-                    <div className="fav-menu absolute right-0 mt-2 w-56 z-40">
-                      <button className="fav-menu-item" onClick={(e) => { e.stopPropagation(); onExportJSON && onExportJSON(f.colors); setOpenMenuFav(null) }}>Download JSON</button>
-                      <button className="fav-menu-item" onClick={async (e) => { e.stopPropagation(); const css = f.colors.map((c,i)=>`--color-${i+1}: ${c};`).join('\n'); await navigator.clipboard.writeText(css); setCopiedFav({ id: f.id, type: 'CSS' }); setTimeout(()=>setCopiedFav(null),1200); setOpenMenuFav(null) }}>Copy CSS variables</button>
-                      <button className="fav-menu-item" onClick={async (e) => { e.stopPropagation(); await navigator.clipboard.writeText(f.colors.join('\n')); setCopiedFav({ id: f.id, type: 'HEX' }); setTimeout(()=>setCopiedFav(null),1200); setOpenMenuFav(null) }}>Copy HEX list</button>
-                      <button className="fav-menu-item" onClick={async (e) => { e.stopPropagation(); const scss = `$palette: (\n${f.colors.map((c,i)=>`  "color-${i+1}": ${c}`).join(',\n')}\n);`; await navigator.clipboard.writeText(scss); setCopiedFav({ id: f.id, type: 'SCSS' }); setTimeout(()=>setCopiedFav(null),1200); setOpenMenuFav(null) }}>Copy SCSS map</button>
-                      <button className="fav-menu-item" onClick={async (e) => { e.stopPropagation(); const tailwind = `module.exports = {\n  theme: {\n    extend: {\n      colors: {\n${f.colors.map((c,i)=>`        'palette-${i+1}': '${c}',`).join('\n')}\n      }\n    }\n  }\n}`; await navigator.clipboard.writeText(tailwind); setCopiedFav({ id: f.id, type: 'Tailwind' }); setTimeout(()=>setCopiedFav(null),1200); setOpenMenuFav(null) }}>Copy Tailwind config</button>
-                      <button className="fav-menu-item" onClick={async (e) => { e.stopPropagation(); const roles = ['primary', 'secondary', 'accent', 'neutral', 'surface', 'text', 'success', 'warning', 'error']; const tokens = f.colors.map((c, i) => `  --color-${roles[i] || `extra-${i + 1}`}: ${c};`).join('\n'); const css = `:root {\n${tokens}\n}`; await navigator.clipboard.writeText(css); setCopiedFav({ id: f.id, type: 'Tokens' }); setTimeout(()=>setCopiedFav(null),1200); setOpenMenuFav(null) }}>Copy Semantic Tokens</button>
-                      <button className="fav-menu-item" onClick={(e) => { e.stopPropagation(); downloadPalettePNG(f.colors, f.name || `palette-${f.id}`); setOpenMenuFav(null) }}>Download PNG</button>
-                    </div>
-                  )}
-                  {copiedFav && copiedFav.id === f.id && <div className="text-emerald-400 text-xs mt-2">Copied {copiedFav.type}</div>}
-                </div>
-              </div>
-            )) : (
-              <div className="text-[var(--color-text-accent-faint)]">No saved palettes yet</div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {tab === 'export' && (
-        <section id="panel-export" role="tabpanel" aria-label="Export" className="mb-8">
-          <div className="mb-6">
-            <h4 className="text-sm font-semibold text-[var(--color-text-secondary)] mb-3 uppercase tracking-wider">Structured Data</h4>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <button
-                className="export-format-card"
-                onClick={() => { onExportJSON && onExportJSON(palette) }}
-              >
-                <div className="font-semibold text-white">JSON File</div>
-                <p className="text-xs text-[var(--color-text-accent-faint)] mt-1">Download palette as a JSON file</p>
-              </button>
-              <button
-                className="export-format-card"
-                onClick={async () => { const cssVars = palette.map((c, i) => `--color-${i+1}: ${c};`).join('\n'); await navigator.clipboard.writeText(cssVars) }}
-              >
-                <div className="font-semibold text-white">CSS Variables</div>
-                <p className="text-xs text-[var(--color-text-accent-faint)] mt-1">Copy to clipboard</p>
-              </button>
-              <button
-                className="export-format-card"
-                onClick={async () => { const scss = `$palette: (\n${palette.map((c,i)=>`  "color-${i+1}": ${c}`).join(',\n')}\n);`; await navigator.clipboard.writeText(scss) }}
-              >
-                <div className="font-semibold text-white">SCSS Map</div>
-                <p className="text-xs text-[var(--color-text-accent-faint)] mt-1">Copy to clipboard</p>
-              </button>
-              <button
-                className="export-format-card"
-                onClick={async () => { const tw = `module.exports = {\n  theme: {\n    extend: {\n      colors: {\n${palette.map((c,i)=>`        'palette-${i+1}': '${c}',`).join('\n')}\n      }\n    }\n  }\n}`; await navigator.clipboard.writeText(tw) }}
-              >
-                <div className="font-semibold text-white">Tailwind Config</div>
-                <p className="text-xs text-[var(--color-text-accent-faint)] mt-1">Copy to clipboard</p>
-              </button>
-              <button
-                className="export-format-card"
-                onClick={async () => { const roles = ['primary', 'secondary', 'accent', 'neutral', 'surface', 'text', 'success', 'warning', 'error']; const tokens = palette.map((c, i) => `  --color-${roles[i] || `extra-${i + 1}`}: ${c};`).join('\n'); const css = `:root {\n${tokens}\n}`; await navigator.clipboard.writeText(css) }}
-              >
-                <div className="font-semibold text-white">Semantic Tokens</div>
-                <p className="text-xs text-[var(--color-text-accent-faint)] mt-1">CSS variables with role names</p>
-              </button>
-            </div>
-          </div>
-          <div className="mb-6">
-            <h4 className="text-sm font-semibold text-[var(--color-text-secondary)] mb-3 uppercase tracking-wider">Quick Copy</h4>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <button
-                className="export-format-card"
-                onClick={async () => { await navigator.clipboard.writeText(palette.join('\n')) }}
-              >
-                <div className="font-semibold text-white">HEX List</div>
-                <p className="text-xs text-[var(--color-text-accent-faint)] mt-1">Copy to clipboard</p>
-              </button>
-              <button
-                className="export-format-card"
-                onClick={() => downloadPalettePNG(palette, 'palette')}
-              >
-                <div className="font-semibold text-white">Download PNG</div>
-                <p className="text-xs text-[var(--color-text-accent-faint)] mt-1">Save palette as image</p>
-              </button>
-            </div>
-          </div>
-          <div className="flex gap-3 pt-4 border-t border-[var(--color-border-subtle)]">
-            <button
-              className="btn btn-primary"
-              onClick={() => { setModalColors(palette); setModalName(''); setShowSaveModal(true) }}
-            >
-              Save to Favorites
-            </button>
-          </div>
-        </section>
-      )}
-
-      {/* Load Confirmation Modal */}
-      {showLoadConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center animate-fade-in">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setShowLoadConfirm(null)} />
-          <div className="relative z-60 w-full max-w-lg p-6 rounded-lg shadow-xl animate-pop" style={{ background: 'var(--color-surface-raised)', color: 'var(--color-text-primary)' }}>
-            <h3 className="text-xl font-semibold mb-3">Load Palette?</h3>
-            <p className="text-sm text-[var(--color-text-accent-faint)] mb-4">
-              This will replace your current palette with <strong className="text-[var(--color-text-accent)]">{showLoadConfirm.name}</strong>
-            </p>
-            
-            {/* Palette Preview */}
-            <div className="mb-4 p-3 bg-[var(--color-surface-container-low)] rounded-md">
-              <div className="text-xs text-[var(--color-text-accent-faint)] mb-2 uppercase tracking-wide">Preview ({showLoadConfirm.colors.length} colors)</div>
-              <div className="grid grid-cols-5 gap-2">
-                {showLoadConfirm.colors.map((col, idx) => (
-                  <div key={idx} className="aspect-square rounded-md shadow-md border border-[var(--color-border-primary)]" style={{ background: col }}>
-                    <div className="flex items-end justify-center h-full p-1">
-                      <span className="text-xs font-mono bg-black/40 px-1 rounded" style={{ color: '#fff' }}>
-                        {col}
-                      </span>
+                    <div className="flex flex-col sm:flex-row gap-3 items-end">
+                      <div className="flex-1 w-full">
+                        <label className="text-[11px] font-semibold text-[var(--color-primary)] uppercase tracking-wider mb-1.5 block">Palette Name</label>
+                        <input value={extractedName} onChange={e => setExtractedName(e.target.value)} placeholder="Summer Sunset, Kyoto Dusk..." className="input-field w-full" />
+                      </div>
+                      <div className="flex gap-2 w-full sm:w-auto">
+                        <button className="btn btn-primary px-4 py-2.5 flex-1 sm:flex-none text-xs" onClick={() => { onApplyPalette && onApplyPalette(extractedColors); onToolChange && onToolChange('palette') }}>
+                          Apply to Canvas
+                        </button>
+                        <button className="btn btn-outline px-4 py-2.5 flex-1 sm:flex-none text-xs" onClick={() => { onSaveFavorite && onSaveFavorite(extractedColors, extractedName); setExtractedColors([]); setExtractedName('') }}>
+                          Save Favorite
+                        </button>
+                      </div>
                     </div>
                   </div>
-                ))}
-              </div>
-            </div>
+                )}
+              </section>
+            )}
 
-            <div className="flex justify-end gap-3">
-              <button 
-                className="btn btn-ghost" 
-                onClick={() => setShowLoadConfirm(null)}
+            {tab === 'harmony' && (
+              <section id="panel-harmony" role="tabpanel">
+                <HarmonyPanel
+                  baseColor={palette[0] || '#ffb4a4'}
+                  onApplyPalette={(colors) => { onApplyPalette(colors); onToolChange('palette') }}
+                  onSaveFavorite={onSaveFavorite}
+                  onCopyHex={onCopy}
+                />
+              </section>
+            )}
+
+            {tab === 'blindness' && (
+              <section id="panel-blindness" role="tabpanel">
+                <BlindnessSimulator palette={palette} />
+              </section>
+            )}
+
+            {tab === 'gradient' && (
+              <section id="panel-gradient" role="tabpanel">
+                <GradientPanel palette={palette} onCopyHex={onCopy} />
+              </section>
+            )}
+
+            {tab === 'contrast' && (
+              <section id="panel-contrast" role="tabpanel">
+                <ContrastChecker palette={palette} onCopyHex={onCopy} />
+              </section>
+            )}
+
+            {tab === 'tints' && (
+              <section id="panel-tints" role="tabpanel">
+                <TintShadeGenerator palette={palette} onCopyHex={onCopy} onSaveFavorite={onSaveFavorite} />
+              </section>
+            )}
+
+            {tab === 'blender' && (
+              <section id="panel-blender" role="tabpanel">
+                <ColorBlender palette={palette} onCopyHex={onCopy} onSaveFavorite={onSaveFavorite} />
+              </section>
+            )}
+
+            {tab === 'presets' && (
+              <section id="panel-presets" role="tabpanel">
+                <PresetPalettes onApplyPalette={(cols) => { onApplyPalette(cols); onToolChange('palette') }} onCopyHex={onCopy} />
+              </section>
+            )}
+
+            {tab === 'about' && <AboutPanel />}
+
+            {tab === 'favorites' && (
+              <section id="panel-favorites" role="tabpanel" aria-label="Favorites" className="mb-8">
+                {favorites && favorites.length > 0 && (
+                  <div className="mb-4 flex flex-col sm:flex-row gap-3">
+                    <div className="flex-1 relative">
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search palettes by name, tag, or hex..."
+                        className="input-field w-full pl-9"
+                      />
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 absolute left-3 top-3 text-[var(--color-text-tertiary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                      </svg>
+                    </div>
+                    <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="input-field cursor-pointer">
+                      <option value="newest">Newest First</option>
+                      <option value="oldest">Oldest First</option>
+                      <option value="name">Name (A-Z)</option>
+                    </select>
+                  </div>
+                )}
+
+                {allTags.length > 0 && (
+                  <div className="mb-4 flex flex-wrap gap-2 items-center">
+                    <button onClick={() => setFilterTag('')} className={`tag-chip ${!filterTag ? 'tag-chip-active' : ''}`}>All</button>
+                    {allTags.map(tag => (
+                      <button key={tag} onClick={() => setFilterTag(filterTag === tag ? '' : tag)} className={`tag-chip ${filterTag === tag ? 'tag-chip-active' : ''}`}>
+                        {tag}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredFavorites.length > 0 ? filteredFavorites.map(f => (
+                    <div key={f.id} className="fav-card" onClick={() => setShowLoadConfirm(f)}>
+                      <div className="flex items-start justify-between gap-2 mb-3">
+                        <div className="min-w-0 flex-1">
+                          {renamingId === f.id ? (
+                            <div className="flex gap-1.5 items-center" onClick={e => e.stopPropagation()}>
+                              <input
+                                type="text"
+                                value={renamingText}
+                                onChange={(e) => setRenamingText(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') { onRenameFavorite(f.id, renamingText); setRenamingId(null) }
+                                  else if (e.key === 'Escape') setRenamingId(null)
+                                }}
+                                className="input-field text-xs py-1 flex-1"
+                                autoFocus
+                              />
+                              <button onClick={() => { onRenameFavorite(f.id, renamingText); setRenamingId(null) }} className="btn btn-primary text-xs px-2 py-1">✓</button>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="text-label truncate">{f.name || 'Saved Palette'}</div>
+                              <div className="text-caption mt-0.5">{new Date(Number(f.createdAt || f.id)).toLocaleDateString()}</div>
+                            </>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                          <button
+                            onClick={() => { setRenamingId(f.id); setRenamingText(f.name || '') }}
+                            title="Rename palette"
+                            aria-label="Rename palette"
+                            className="icon-btn"
+                          >
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
+                          </button>
+                          <button
+                            onClick={() => onRemoveFavorite(f.id)}
+                            title="Remove favorite"
+                            aria-label="Remove favorite"
+                            className="icon-btn hover:text-[var(--color-error)]"
+                          >
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /></svg>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex h-12 rounded-xl overflow-hidden border border-white/10">
+                        {f.colors.slice(0, 8).map((col, idx) => (
+                          <div key={idx} className="flex-1" style={{ background: col }} title={col} />
+                        ))}
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between" onClick={e => e.stopPropagation()}>
+                        <span className="font-mono text-[10px] text-[var(--color-text-tertiary)]">{f.colors.length} colors</span>
+                        <div className="relative">
+                          <button className="btn btn-ghost text-xs py-1 px-2" onClick={() => { setModalColors(f.colors); setShowExportModal(true) }}>
+                            Export
+                          </button>
+                          {copiedFav && copiedFav.id === f.id && <span className="text-[11px] text-[var(--color-success)] ml-2">Copied</span>}
+                        </div>
+                      </div>
+                    </div>
+                  )) : (
+                    <div className="col-span-full panel py-14 text-center text-sm text-[var(--color-text-secondary)]">
+                      No saved palettes yet
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* SAVE MODAL */}
+      {showSaveModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in" onClick={() => setShowSaveModal(false)}>
+          <div className="w-full max-w-md glass-pill rounded-2xl p-6 animate-pop" style={{ background: 'var(--color-surface-glass-strong)' }} onClick={e => e.stopPropagation()}>
+            <h3 className="text-lg font-bold text-[var(--color-text-primary)] mb-1">Save Palette</h3>
+            <p className="text-xs text-[var(--color-text-secondary)] mb-4">Name your palette and add optional tags.</p>
+            <div className="flex h-8 rounded-xl overflow-hidden mb-4 border border-white/10">
+              {modalColors.map((c, i) => <div key={i} className="flex-1" style={{ background: c }} />)}
+            </div>
+            <input
+              value={modalName}
+              onChange={e => setModalName(e.target.value)}
+              placeholder="Palette name (e.g. Terracotta Studio)"
+              className="input-field w-full mb-3"
+              autoFocus
+            />
+            <input
+              value={modalTags}
+              onChange={e => setModalTags(e.target.value)}
+              placeholder="Tags (comma-separated, e.g. warm, brand, ui)"
+              className="input-field w-full mb-5"
+            />
+            <div className="flex justify-end gap-2">
+              <button className="btn btn-ghost text-xs" onClick={() => setShowSaveModal(false)}>Cancel</button>
+              <button
+                className="btn btn-primary text-xs px-5"
+                onClick={() => {
+                  const tags = modalTags.split(',').map(t => t.trim()).filter(Boolean)
+                  onSaveFavorite && onSaveFavorite(modalColors, modalName, tags)
+                  setShowSaveModal(false)
+                  setModalTags('')
+                }}
               >
-                Cancel
+                Save
               </button>
-              <button 
-                className="btn btn-primary" 
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* LIVE-PREVIEW EXPORT STUDIO MODAL */}
+      <ExportModal
+        isOpen={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        colors={modalColors}
+        onExportJSON={onExportJSON}
+        onDownloadPNG={downloadPalettePNG}
+      />
+
+      {/* LOAD CONFIRMATION MODAL */}
+      {showLoadConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in" onClick={() => setShowLoadConfirm(null)}>
+          <div className="w-full max-w-md glass-pill rounded-2xl p-6 animate-pop" style={{ background: 'var(--color-surface-glass-strong)' }} onClick={e => e.stopPropagation()}>
+            <h3 className="text-lg font-bold text-[var(--color-text-primary)] mb-1">Load Palette?</h3>
+            <p className="text-xs text-[var(--color-text-secondary)] mb-4">
+              Replace your current studio canvas with <strong className="text-[var(--color-primary)]">{showLoadConfirm.name}</strong>.
+            </p>
+            <div className="flex h-14 rounded-xl overflow-hidden mb-5 border border-white/10">
+              {showLoadConfirm.colors.map((col, idx) => (
+                <div key={idx} className="flex-1" style={{ background: col }} title={col} />
+              ))}
+            </div>
+            <div className="flex justify-end gap-2">
+              <button className="btn btn-ghost text-xs" onClick={() => setShowLoadConfirm(null)}>Cancel</button>
+              <button
+                className="btn btn-primary text-xs px-5"
                 onClick={() => {
                   onLoadFavorite && onLoadFavorite(showLoadConfirm.colors)
                   setShowLoadConfirm(null)
+                  onToolChange && onToolChange('palette')
                 }}
               >
-                Load Palette
+                Load into Canvas
               </button>
             </div>
           </div>
         </div>
       )}
-
-      {toast && (
-        <Toast
-          message={toast.message}
-          actionLabel={toast.actionLabel}
-          previewColors={toast.previewColors}
-          onAction={() => onUndoSave(toast.id)}
-          onClose={onCloseToast}
-        />
-      )}
-    </div>
+    </>
   )
 }
 
 TabContents.propTypes = {
+  tab: PropTypes.string.isRequired,
+  onToolChange: PropTypes.func,
   palette: PropTypes.arrayOf(PropTypes.string),
   locks: PropTypes.arrayOf(PropTypes.bool),
-  favorites: PropTypes.arrayOf(PropTypes.shape({
-    id: PropTypes.string.isRequired,
-    name: PropTypes.string.isRequired,
-    colors: PropTypes.arrayOf(PropTypes.string).isRequired,
-  })),
-  toast: PropTypes.shape({
-    message: PropTypes.string.isRequired,
-    actionLabel: PropTypes.string,
-  }),
-  onToggleLock: PropTypes.func.isRequired,
-  onUpdateColor: PropTypes.func.isRequired,
-  onCopy: PropTypes.func.isRequired,
-  onSaveFavorite: PropTypes.func.isRequired,
-  onExportJSON: PropTypes.func.isRequired,
-  onLoadFavorite: PropTypes.func.isRequired,
-  onRemoveFavorite: PropTypes.func.isRequired,
-  onCloseToast: PropTypes.func.isRequired,
-  onUndoSave: PropTypes.func.isRequired,
-  onGeneratePalette: PropTypes.func.isRequired,
-  count: PropTypes.number.isRequired,
-  setCount: PropTypes.func.isRequired,
+  favorites: PropTypes.array,
+  onToggleLock: PropTypes.func,
+  onUpdateColor: PropTypes.func,
+  onReorderPalette: PropTypes.func,
+  onInsertColorAt: PropTypes.func,
+  onRemoveColorAt: PropTypes.func,
+  onCopy: PropTypes.func,
+  onSaveFavorite: PropTypes.func,
+  onExportJSON: PropTypes.func,
+  onLoadFavorite: PropTypes.func,
+  onRemoveFavorite: PropTypes.func,
+  onRenameFavorite: PropTypes.func,
+  onGeneratePalette: PropTypes.func,
+  count: PropTypes.number,
+  setCount: PropTypes.func,
+  genMode: PropTypes.string,
+  setGenMode: PropTypes.func,
   settings: PropTypes.object,
-  onApplyPalette: PropTypes.func.isRequired,
-  onApplyAndLock: PropTypes.func.isRequired,
+  onApplyPalette: PropTypes.func,
   isGenerating: PropTypes.bool,
 }
-

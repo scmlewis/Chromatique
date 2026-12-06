@@ -1,40 +1,35 @@
-import React, { useEffect, useState, useRef, useReducer } from 'react'
+import React, { useEffect, useState, useRef } from 'react'
 import TabContents from './components/TabContents'
 import HelpModal from './components/HelpModal'
 import SettingsModal from './components/SettingsModal'
-import Sidebar from './components/Sidebar'
-import { randomHex, getHarmonyColors, hexToHsl, hslToHex } from './utils/colors'
+import StudioTopbar from './components/StudioTopbar'
+import CommandPalette from './components/CommandPalette'
 import Toast from './components/Toast'
+import { randomHex, getHarmonyColors, hexToHsl, hslToHex, interpolateOklch } from './utils/colors'
 import { safeCopyToClipboard } from './utils/storage'
-import { 
-  TOAST_DURATION, 
-  DEFAULT_PALETTE_COUNT, 
-  STORAGE_KEYS 
-} from './constants'
+import { TOAST_DURATION, DEFAULT_PALETTE_COUNT } from './constants'
 
 function useLocalStorage(key, initial) {
   const [state, setState] = useState(() => {
     try {
       const raw = localStorage.getItem(key)
       return raw ? JSON.parse(raw) : initial
-    } catch (e) {
-      console.warn(`Failed to read localStorage for key "${key}":`, e)
+    } catch {
       return initial
     }
   })
   useEffect(() => {
-    try { 
-      localStorage.setItem(key, JSON.stringify(state)) 
-    } catch (e) {
-      console.warn(`Failed to write localStorage for key "${key}":`, e)
+    try {
+      localStorage.setItem(key, JSON.stringify(state))
+    } catch {
+      // ignore quota errors
     }
   }, [key, state])
   return [state, setState]
 }
 
 export default function App() {
-  const defaultCount = DEFAULT_PALETTE_COUNT
-  const [count, setCount] = useState(defaultCount)
+  const [count, setCount] = useState(DEFAULT_PALETTE_COUNT)
   const [palette, setPalette] = useLocalStorage('palette:current', [])
   const [locks, setLocks] = useLocalStorage('palette:locks', [])
   const [favorites, setFavorites] = useLocalStorage('palette:favs', [])
@@ -43,16 +38,12 @@ export default function App() {
   const fileInputRef = useRef(null)
   const [showSettings, setShowSettings] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
+  const [showCommandPalette, setShowCommandPalette] = useState(false)
   const [settings, setSettings] = useLocalStorage('palette:settings', { showCMYK: true, defaultCopy: 'hex', reducedMotion: false })
   const [isGenerating, setIsGenerating] = useState(false)
   const [currentTool, setCurrentTool] = useLocalStorage('palette:tool', 'palette')
-  const [genMode, setGenMode] = useLocalStorage('palette:gen-mode', 'random') // 'random', 'monochromatic', 'analogous', 'triadic'
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useLocalStorage('palette:sidebar-collapsed', false)
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
-  const mainRef = useRef(null)
-  const scrollPositions = useRef({})
+  const [genMode, setGenMode] = useLocalStorage('palette:gen-mode', 'random')
 
-  // Undo/Redo state
   const [history, setHistory] = useState([])
   const [historyIndex, setHistoryIndex] = useState(-1)
 
@@ -66,15 +57,17 @@ export default function App() {
 
   function undo() {
     if (historyIndex > 0) {
-      setHistoryIndex(prev => prev - 1)
-      setPalette(history[historyIndex - 1])
+      const nextIdx = historyIndex - 1
+      setHistoryIndex(nextIdx)
+      setPalette(history[nextIdx])
     }
   }
 
   function redo() {
     if (historyIndex < history.length - 1) {
-      setHistoryIndex(prev => prev + 1)
-      setPalette(history[historyIndex + 1])
+      const nextIdx = historyIndex + 1
+      setHistoryIndex(nextIdx)
+      setPalette(history[nextIdx])
     }
   }
 
@@ -84,46 +77,56 @@ export default function App() {
       const hash = window.location.hash.slice(1)
       if (hash) {
         const decoded = decodeURIComponent(hash)
-        const colors = decoded.split(',').filter(c => /^#[0-9A-Fa-f]{6}$/i.test(c))
+        const colors = decoded
+          .split(',')
+          .map(c => (c.startsWith('#') ? c : `#${c}`))
+          .filter(c => /^#[0-9A-Fa-f]{6}$/i.test(c))
         if (colors.length >= 2) {
           setPalette(colors)
+          setCount(colors.length)
           setLocks(Array.from({ length: colors.length }, () => false))
           showToast(`Loaded ${colors.length} colors from shared link`, 'info')
         }
       }
-    } catch (e) { /* ignore invalid hash */ }
+    } catch {
+      // ignore invalid hash
+    }
   }, [])
 
   // Keyboard shortcuts
   useEffect(() => {
     function handleKeyDown(e) {
-      // Ignore if typing in an input
+      if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault()
+        setShowCommandPalette(open => !open)
+        return
+      }
+
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return
 
       if (e.key === ' ' && !e.ctrlKey && !e.metaKey) {
         e.preventDefault()
         generatePalette()
-      } else if (e.key === 'l' || e.key === 'L') {
-        if (!e.ctrlKey && !e.metaKey) {
-          // Lock/unlock all
-          setLocks(prev => {
-            const anyUnlocked = prev && prev.some(l => !l)
-            return Array.from({ length: palette.length }, () => anyUnlocked)
-          })
-        }
+      } else if ((e.key === 'l' || e.key === 'L') && !e.ctrlKey && !e.metaKey) {
+        setLocks(prev => {
+          const anyUnlocked = prev && prev.some(l => !l)
+          return Array.from({ length: palette.length }, () => anyUnlocked)
+        })
       } else if (e.key === 'z' && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
         e.preventDefault()
         undo()
       } else if ((e.key === 'y' && (e.ctrlKey || e.metaKey)) || (e.key === 'z' && (e.ctrlKey || e.metaKey) && e.shiftKey)) {
         e.preventDefault()
         redo()
-      } else if (e.key === 's' && !e.ctrlKey && !e.metaKey) {
+      } else if ((e.key === 's' || e.key === 'S') && !e.ctrlKey && !e.metaKey) {
         sharePalette()
+      } else if (e.key === 'Escape' && !showSettings && !showHelp && !showCommandPalette && currentTool !== 'palette') {
+        setCurrentTool('palette')
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [palette, history, historyIndex])
+  }, [palette, history, historyIndex, showSettings, showHelp, showCommandPalette, currentTool])
 
   useEffect(() => {
     if (!palette || palette.length === 0) {
@@ -133,7 +136,9 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    generatePalette(count)
+    if (palette && palette.length !== count && palette.length > 0) {
+      generatePalette(count)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [count])
 
@@ -142,45 +147,34 @@ export default function App() {
     setTimeout(() => {
       const n = forceCount ?? count
       let next = []
-      
+
       if (genMode === 'random') {
         next = Array.from({ length: n }, (_, i) => {
           if (locks && locks[i]) return palette[i] || randomHex()
           return randomHex()
         })
       } else {
-        // Harmony modes
         const seed = palette.find((_, i) => locks[i]) || randomHex()
         const harmonyColors = getHarmonyColors(seed, genMode)
         next = Array.from({ length: n }, (_, i) => {
           if (locks && locks[i]) return palette[i]
-          
-          // Get the base color from harmony set
           const base = harmonyColors[i % harmonyColors.length] || randomHex()
-          
-          // If we are repeating colors (e.g. 5 colors from 2 harmony colors), create variations
           if (i >= harmonyColors.length) {
-            // This is a simple logic to shift lightness and saturation for variations
             const { h, s, l } = hexToHsl(base)
-            // Shift progressively based on how many times we've repeated
             const shiftCount = Math.floor(i / harmonyColors.length)
             const newS = Math.max(10, Math.min(100, s + (shiftCount * 10 > 50 ? -20 : 10)))
             const newL = Math.max(10, Math.min(90, l + (shiftCount % 2 === 0 ? 15 : -15)))
             return hslToHex(h, newS, newL)
           }
-          
           return base
         })
       }
 
       setPalette(next)
       pushHistory(next)
-      setLocks(l => {
-        const nextLocks = Array.from({ length: n }, (_, i) => !!(l && l[i]))
-        return nextLocks
-      })
+      setLocks(l => Array.from({ length: n }, (_, i) => !!(l && l[i])))
       setIsGenerating(false)
-    }, 100)
+    }, 80)
   }
 
   function toggleLock(index) {
@@ -201,33 +195,49 @@ export default function App() {
 
   function reorderPalette(fromIndex, toIndex) {
     setPalette(prev => {
-      const newPalette = [...prev]
-      const [moved] = newPalette.splice(fromIndex, 1)
-      newPalette.splice(toIndex, 0, moved)
-      return newPalette
+      const next = [...prev]
+      const [moved] = next.splice(fromIndex, 1)
+      next.splice(toIndex, 0, moved)
+      pushHistory(next)
+      return next
     })
-    
     setLocks(prev => {
-      const newLocks = prev ? [...prev] : []
-      const [moved] = newLocks.splice(fromIndex, 1)
-      newLocks.splice(toIndex, 0, moved)
-      return newLocks
+      const nextLocks = prev ? [...prev] : []
+      const [moved] = nextLocks.splice(fromIndex, 1)
+      nextLocks.splice(toIndex, 0, moved)
+      return nextLocks
     })
+  }
+
+  function insertColorAt(index) {
+    if (!palette || palette.length >= 10) return
+    const left = palette[index]
+    const right = palette[index + 1] || palette[index]
+    const mid = interpolateOklch(left, right, 0.5)
+    const next = [...palette]
+    next.splice(index + 1, 0, mid)
+    const nextLocks = [...(locks || [])]
+    nextLocks.splice(index + 1, 0, false)
+    setPalette(next)
+    setCount(next.length)
+    setLocks(nextLocks)
+    pushHistory(next)
+  }
+
+  function removeColorAt(index) {
+    if (!palette || palette.length <= 2) return
+    const next = palette.filter((_, i) => i !== index)
+    const nextLocks = (locks || []).filter((_, i) => i !== index)
+    setPalette(next)
+    setCount(next.length)
+    setLocks(nextLocks)
+    pushHistory(next)
   }
 
   async function copyHex(hex) {
     const result = await safeCopyToClipboard(hex)
     if (!result.success) {
-      console.error('Failed to copy:', result.error)
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current)
-        toastTimerRef.current = null
-      }
-      setToast({ message: 'Failed to copy to clipboard', type: 'error' })
-      toastTimerRef.current = setTimeout(() => {
-        setToast(null)
-        toastTimerRef.current = null
-      }, TOAST_DURATION)
+      showToast('Failed to copy to clipboard', 'error')
     }
   }
 
@@ -235,42 +245,31 @@ export default function App() {
     const toSave = Array.isArray(colors) && colors.length > 0 ? colors : palette
     if (!toSave || toSave.length === 0) return
     const id = Date.now().toString()
-    const item = { 
-      id, 
-      name: name || `Palette ${new Date(Number(id)).toLocaleString()}`, 
-      colors: toSave, 
+    const item = {
+      id,
+      name: name || `Palette ${new Date(Number(id)).toLocaleDateString()}`,
+      colors: toSave,
       createdAt: id,
-      tags: Array.isArray(tags) ? tags : []
+      tags: Array.isArray(tags) ? tags : [],
     }
     setFavorites(prev => [item, ...(prev || [])])
-    // show snackbar with preview and undo
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current)
-      toastTimerRef.current = null
-    }
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
     setToast({ id, message: `Saved: ${item.name}`, actionLabel: 'Undo', previewColors: toSave, type: 'success' })
-    toastTimerRef.current = setTimeout(() => {
-      setToast(null)
-      toastTimerRef.current = null
-    }, TOAST_DURATION)
+    toastTimerRef.current = setTimeout(() => { setToast(null); toastTimerRef.current = null }, TOAST_DURATION)
   }
 
   function handleUndoSave(id) {
     setFavorites(prev => (prev || []).filter(f => f.id !== id))
-    if (toastTimerRef.current) { clearTimeout(toastTimerRef.current); toastTimerRef.current = null }
-    setToast(null)
+    closeToast()
   }
 
   function closeToast() {
-    if (toastTimerRef.current) { 
-      clearTimeout(toastTimerRef.current) 
-      toastTimerRef.current = null 
-    }
+    if (toastTimerRef.current) { clearTimeout(toastTimerRef.current); toastTimerRef.current = null }
     setToast(null)
   }
 
   function showToast(message, type = 'info') {
-    if (toastTimerRef.current) { clearTimeout(toastTimerRef.current); toastTimerRef.current = null }
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
     setToast({ message, type })
     toastTimerRef.current = setTimeout(() => { setToast(null); toastTimerRef.current = null }, TOAST_DURATION)
   }
@@ -279,16 +278,16 @@ export default function App() {
     if (!palette || palette.length === 0) return
     const hash = palette.map(c => c.replace('#', '')).join(',')
     const url = `${window.location.origin}${window.location.pathname}#${hash}`
-    navigator.clipboard.writeText(url).then(() => {
-      showToast('Share link copied to clipboard', 'success')
-    }).catch(() => {
-      showToast('Failed to copy link', 'error')
-    })
+    navigator.clipboard.writeText(url)
+      .then(() => showToast('Share link copied to clipboard', 'success'))
+      .catch(() => showToast('Failed to copy link', 'error'))
   }
 
   function loadFavorite(colors) {
     setPalette(colors)
+    setCount(colors.length)
     setLocks(Array.from({ length: colors.length }, () => false))
+    pushHistory(colors)
   }
 
   function removeFavorite(id) {
@@ -296,7 +295,7 @@ export default function App() {
   }
 
   function renameFavorite(id, newName) {
-    setFavorites(prev => (prev || []).map(f => f.id === id ? { ...f, name: newName } : f))
+    setFavorites(prev => (prev || []).map(f => (f.id === id ? { ...f, name: newName } : f)))
   }
 
   function exportJSON(colors) {
@@ -311,16 +310,8 @@ export default function App() {
     URL.revokeObjectURL(url)
   }
 
-  // Import flow: file picker -> parse JSON -> set palette
   function onClickImport() {
-    try {
-      fileInputRef.current?.click()
-    } catch (e) {
-      console.error('Failed to open file picker:', e)
-      if (toastTimerRef.current) { clearTimeout(toastTimerRef.current); toastTimerRef.current = null }
-      setToast({ message: 'Failed to open file picker', type: 'error' })
-      toastTimerRef.current = setTimeout(() => { setToast(null); toastTimerRef.current = null }, TOAST_DURATION)
-    }
+    fileInputRef.current?.click()
   }
 
   async function handleFilePicked(e) {
@@ -336,151 +327,103 @@ export default function App() {
       if (!Array.isArray(colors) || colors.length === 0) throw new Error('No colors found')
       const trimmed = colors.slice(0, 10).map(c => String(c).trim())
       setPalette(trimmed)
+      setCount(trimmed.length)
       setLocks(Array.from({ length: trimmed.length }, () => false))
-      if (toastTimerRef.current) { clearTimeout(toastTimerRef.current); toastTimerRef.current = null }
-      setToast({ message: `Imported ${trimmed.length} colors`, previewColors: trimmed, type: 'success' })
-      toastTimerRef.current = setTimeout(() => { setToast(null); toastTimerRef.current = null }, TOAST_DURATION)
+      pushHistory(trimmed)
+      showToast(`Imported ${trimmed.length} colors`, 'success')
     } catch (err) {
-      if (toastTimerRef.current) { clearTimeout(toastTimerRef.current); toastTimerRef.current = null }
-      setToast({ message: 'Import failed: ' + (err.message || 'invalid file'), type: 'error' })
-      toastTimerRef.current = setTimeout(() => { setToast(null); toastTimerRef.current = null }, TOAST_DURATION)
+      showToast('Import failed: ' + (err.message || 'invalid file'), 'error')
     } finally {
       e.target.value = null
     }
   }
 
-  const handleToolChange = (toolId) => {
-    if (mainRef.current) {
-      scrollPositions.current[currentTool] = mainRef.current.scrollTop
-    }
-    setCurrentTool(toolId)
-  }
-
-  useEffect(() => {
-    if (!mainRef.current) return
-    const pos = scrollPositions.current[currentTool]
-    requestAnimationFrame(() => {
-      mainRef.current.scrollTo(0, pos ?? 0)
-    })
-  }, [currentTool])
+  // Ambient live palette wash behind secondary studio views
+  const ambientBg = palette && palette.length >= 2
+    ? `radial-gradient(circle at 15% 15%, ${palette[0]}26 0%, transparent 48%), radial-gradient(circle at 85% 80%, ${palette[1]}22 0%, transparent 50%), var(--color-surface-base)`
+    : 'var(--color-surface-base)'
 
   return (
-    <div className="flex min-h-screen bg-[var(--color-surface-bg)] text-[var(--color-text-primary)]">
-      {/* Sidebar Tool Navigation */}
-      <Sidebar 
-        currentTool={currentTool} 
-        onToolChange={(toolId) => { handleToolChange(toolId); setIsMobileMenuOpen(false) }} 
-        isCollapsed={isSidebarCollapsed}
-        onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-        isOpenMobile={isMobileMenuOpen}
-        onCloseMobile={() => setIsMobileMenuOpen(false)}
+    <div
+      className="relative min-h-[100dvh] w-full text-[var(--color-text-primary)] overflow-x-hidden"
+      style={{ background: currentTool === 'palette' ? 'var(--color-surface-base)' : ambientBg }}
+    >
+      {/* Subtle Tactile Micro-Grain */}
+      <div className="grain-overlay" aria-hidden="true" />
+
+      {/* Floating Glass Topbar */}
+      <StudioTopbar
+        currentTool={currentTool}
+        onToolChange={setCurrentTool}
+        palette={palette}
+        canUndo={historyIndex > 0}
+        canRedo={historyIndex < history.length - 1}
+        onUndo={undo}
+        onRedo={redo}
+        onOpenCommandPalette={() => setShowCommandPalette(true)}
+        onShare={sharePalette}
+        onImport={onClickImport}
+        onOpenSettings={() => setShowSettings(true)}
+        onOpenHelp={() => setShowHelp(true)}
+        favoritesCount={(favorites || []).length}
       />
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
-        <header className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 bg-[var(--color-surface-base)] z-30 sticky top-0 h-16 sm:h-20 border-b border-[var(--color-border-ghost)]">
-          <div className="flex items-center gap-3">
-             {/* Mobile Menu Toggle */}
-             <button 
-                onClick={() => setIsMobileMenuOpen(true)}
-                className="lg:hidden icon-btn -ml-2"
-                aria-label="Open menu"
-             >
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-             </button>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json,application/json"
+        onChange={handleFilePicked}
+        style={{ display: 'none' }}
+      />
 
-            <div className="flex items-center gap-3">
-              <span className="text-[10px] font-bold text-[var(--color-text-secondary)] uppercase tracking-widest">
-                {currentTool?.replace(/([A-Z])/g, ' $1').trim() || 'Tool'}
-              </span>
-            </div>
-          </div>
+      {/* Main Canvas or Floating Glass Workbench */}
+      <main className="w-full min-h-[100dvh]">
+        <TabContents
+          tab={currentTool}
+          onToolChange={setCurrentTool}
+          palette={palette}
+          locks={locks}
+          favorites={favorites}
+          onToggleLock={toggleLock}
+          onUpdateColor={updateColor}
+          onReorderPalette={reorderPalette}
+          onInsertColorAt={insertColorAt}
+          onRemoveColorAt={removeColorAt}
+          onCopy={copyHex}
+          onSaveFavorite={saveFavorite}
+          onExportJSON={exportJSON}
+          onGeneratePalette={generatePalette}
+          count={count}
+          setCount={setCount}
+          genMode={genMode}
+          setGenMode={setGenMode}
+          onLoadFavorite={loadFavorite}
+          onRemoveFavorite={removeFavorite}
+          onRenameFavorite={renameFavorite}
+          settings={settings}
+          onApplyPalette={(cols) => {
+            setPalette(cols)
+            setCount(cols.length)
+            setLocks(Array.from({ length: cols.length }, () => false))
+            pushHistory(cols)
+          }}
+          isGenerating={isGenerating}
+        />
+      </main>
 
-          <div className="flex items-center gap-2">
-            <button className="btn btn-ghost" onClick={onClickImport} title="Import Palette">
-              <span className="hidden sm:inline mr-2">Import</span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M12 2v12m0 0l-4-4m4 4l4-4" />
-                <path d="M3 18h18" />
-              </svg>
-            </button>
-            <button className="btn btn-ghost" onClick={sharePalette} title="Share palette (S)">
-              <span className="hidden sm:inline mr-2">Share</span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
-                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
-              </svg>
-            </button>
-            <button 
-              className="icon-btn" 
-              onClick={() => setShowSettings(true)}
-              aria-label="Settings"
-              title="Settings"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="3" />
-                <path d="M12 2v6m0 6v6M2 12h6m6 0h6" />
-              </svg>
-            </button>
-            <button 
-              className="icon-btn" 
-              onClick={() => setShowHelp(true)}
-              aria-label="Help"
-              title="Help"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M12 17v-1m0-4V8m-1-2h2" />
-              </svg>
-            </button>
-          </div>
-          
-          <input 
-            ref={fileInputRef} 
-            type="file" 
-            accept=".json,application/json" 
-            onChange={handleFilePicked} 
-            style={{ display: 'none' }} 
-          />
-        </header>
+      {/* Command Palette (Cmd/Ctrl + K) */}
+      <CommandPalette
+        isOpen={showCommandPalette}
+        onClose={() => setShowCommandPalette(false)}
+        onSelectTool={setCurrentTool}
+        onGenerate={generatePalette}
+        onShare={sharePalette}
+        onOpenSettings={() => setShowSettings(true)}
+        onOpenHelp={() => setShowHelp(true)}
+      />
 
-        <main ref={mainRef} className="flex-1 overflow-y-auto p-6 lg:p-10">
-          <div className="max-w-6xl mx-auto">
-          <TabContents
-            tab={currentTool}
-            onToolChange={handleToolChange}
-            palette={palette}
-            locks={locks}
-            favorites={favorites}
-            onToggleLock={toggleLock}
-            onUpdateColor={updateColor}
-            onReorderPalette={reorderPalette}
-            onCopy={copyHex}
-            onSaveFavorite={saveFavorite}
-            onExportJSON={exportJSON}
-            onGeneratePalette={generatePalette}
-            count={count}
-            setCount={setCount}
-            genMode={genMode}
-            setGenMode={setGenMode}
-            onLoadFavorite={loadFavorite}
-            onRemoveFavorite={removeFavorite}
-            onRenameFavorite={renameFavorite}
-            onSharePalette={sharePalette}
-            onCloseToast={closeToast}
-            onUndoSave={handleUndoSave}
-            settings={settings}
-            setSettings={setSettings}
-            onApplyPalette={setPalette}
-            onApplyAndLock={(colors) => { setPalette(colors); setLocks(Array.from({ length: colors.length }, () => false)) }}
-            isGenerating={isGenerating}
-          />
-          </div>
-        </main>
-      </div>
-
-      {/* ========== MODALS ========== */}
-      <SettingsModal 
+      {/* Settings & Help Modals */}
+      <SettingsModal
         isOpen={showSettings}
         onClose={() => setShowSettings(false)}
         settings={settings}
@@ -488,10 +431,10 @@ export default function App() {
       />
 
       {showHelp && (
-        <HelpModal 
-          onClose={() => setShowHelp(false)} 
-          settings={settings} 
-          setSettings={setSettings} 
+        <HelpModal
+          onClose={() => setShowHelp(false)}
+          settings={settings}
+          setSettings={setSettings}
         />
       )}
 
@@ -508,5 +451,3 @@ export default function App() {
     </div>
   )
 }
-
-
