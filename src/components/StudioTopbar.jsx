@@ -4,6 +4,7 @@ import PropTypes from 'prop-types'
 const PRIMARY_VIEWS = [
   { id: 'palette', label: 'Canvas' },
   { id: 'visualizer', label: 'UI Preview' },
+  { id: 'presets', label: 'Presets' },
   { id: 'harmony', label: 'Harmony' },
   { id: 'gradient', label: 'Gradient' },
   { id: 'contrast', label: 'Contrast' },
@@ -14,7 +15,6 @@ const MORE_TOOLS = [
     { id: 'hsl', label: 'HSL Adjuster', desc: 'Fine-tune hue, saturation & lightness' },
     { id: 'tints', label: 'Tints & Shades', desc: 'Generate perceptual tonal scales' },
     { id: 'blender', label: 'Color Blender', desc: 'Mix two colors into smooth ramps' },
-    { id: 'presets', label: 'Industry Presets', desc: 'Curated palettes by category' },
   ]},
   { group: 'Analyze & Library', items: [
     { id: 'image', label: 'Image Extractor', desc: 'Pull palettes from any photo' },

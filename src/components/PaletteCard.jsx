@@ -193,7 +193,7 @@ export default function PaletteCard({
           })}
           <button
             onClick={(e) => { e.stopPropagation(); setShowShades(false) }}
-            className="absolute top-3 right-3 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-black/50 text-white backdrop-blur-md hover:bg-black/70 transition-colors"
+            className="absolute top-20 right-3 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-black/65 text-white backdrop-blur-md hover:bg-black/80 transition-colors shadow-md"
           >
             Close
           </button>

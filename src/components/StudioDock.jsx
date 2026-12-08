@@ -23,8 +23,8 @@ export default function StudioDock({
   onOpenExport,
 }) {
   return (
-    <div className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 max-w-[96vw] pointer-events-auto">
-      <div className="glass-pill rounded-2xl px-2.5 sm:px-3.5 py-2 flex items-center gap-1.5 sm:gap-2.5 flex-wrap justify-center">
+    <div className="fixed bottom-3 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 w-[calc(100vw-24px)] sm:w-auto max-w-[96vw] pointer-events-auto">
+      <div className="glass-pill rounded-2xl px-2 sm:px-3.5 py-1.5 sm:py-2 flex items-center gap-1 sm:gap-2.5 justify-between sm:justify-center">
         {/* Swatch Count Stepper */}
         <div className="flex items-center gap-1 bg-black/25 rounded-xl p-0.5 border border-white/5">
           <button
@@ -53,7 +53,7 @@ export default function StudioDock({
           aria-label="Generation method"
           value={genMode}
           onChange={(e) => onChangeGenMode(e.target.value)}
-          className="bg-black/25 text-[var(--color-text-primary)] text-xs font-medium rounded-xl px-2.5 py-1.5 border border-white/10 outline-none focus:border-[var(--color-primary)] cursor-pointer"
+          className="hidden sm:block bg-black/25 text-[var(--color-text-primary)] text-xs font-medium rounded-xl px-2.5 py-1.5 border border-white/10 outline-none focus:border-[var(--color-primary)] cursor-pointer"
         >
           {HARMONY_MODES.map(m => (
             <option key={m.id} value={m.id} style={{ background: '#211a18', color: '#f0ebe9' }}>

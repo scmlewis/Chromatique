@@ -135,12 +135,29 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  useEffect(() => {
-    if (palette && palette.length !== count && palette.length > 0) {
-      generatePalette(count)
+  function handleCountChange(nextCount) {
+    const clamped = Math.max(2, Math.min(10, nextCount))
+    setCount(clamped)
+    if (!palette || palette.length === 0) return
+    if (clamped > palette.length) {
+      const additions = []
+      let last = palette[palette.length - 1]
+      for (let i = palette.length; i < clamped; i++) {
+        const nextHex = randomHex()
+        additions.push(genMode === 'random' ? nextHex : interpolateOklch(last, nextHex, 0.65))
+        last = additions[additions.length - 1]
+      }
+      const next = [...palette, ...additions]
+      setPalette(next)
+      setLocks(prev => [...(prev || []), ...additions.map(() => false)])
+      pushHistory(next)
+    } else if (clamped < palette.length) {
+      const next = palette.slice(0, clamped)
+      setPalette(next)
+      setLocks(prev => (prev || []).slice(0, clamped))
+      pushHistory(next)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [count])
+  }
 
   function generatePalette(forceCount) {
     setIsGenerating(true)
@@ -394,7 +411,7 @@ export default function App() {
           onExportJSON={exportJSON}
           onGeneratePalette={generatePalette}
           count={count}
-          setCount={setCount}
+          setCount={handleCountChange}
           genMode={genMode}
           setGenMode={setGenMode}
           onLoadFavorite={loadFavorite}

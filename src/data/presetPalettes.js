@@ -1,5 +1,146 @@
 export const PRESET_CATEGORIES = [
   {
+    id: 'acclaimed',
+    label: 'Acclaimed Themes',
+    description: 'Beloved, battle-tested color schemes from iconic developer editors and design communities',
+    palettes: [
+      {
+        name: 'Catppuccin Mocha',
+        tag: 'Editor Classic',
+        colors: ['#1E1E2E', '#313244', '#CBA6F7', '#F38BA8', '#A6E3A1', '#89B4FA'],
+      },
+      {
+        name: 'Nord Polar Night',
+        tag: 'Arctic Minimal',
+        colors: ['#2E3440', '#3B4252', '#88C0D0', '#81A1C1', '#EBCB8B', '#ECEFF4'],
+      },
+      {
+        name: 'Tokyo Night',
+        tag: 'Neon Dusk',
+        colors: ['#1A1B26', '#24283B', '#7AA2F7', '#BB9AF7', '#9ECE6A', '#F7768E'],
+      },
+      {
+        name: 'Gruvbox Warm',
+        tag: 'Retro Groove',
+        colors: ['#282828', '#3C3836', '#FB4934', '#FABD2F', '#B8BB26', '#EBDBB2'],
+      },
+      {
+        name: 'Rosé Pine',
+        tag: 'Soho Minimal',
+        colors: ['#191724', '#26233A', '#EB6F92', '#F6C177', '#9CCFD8', '#E0DEF4'],
+      },
+      {
+        name: 'Solarized Dark',
+        tag: 'Precision Lab',
+        colors: ['#002B36', '#073642', '#268BD2', '#2AA198', '#B58900', '#FDF6E3'],
+      },
+      {
+        name: 'Dracula',
+        tag: 'High Contrast',
+        colors: ['#282A36', '#44475A', '#BD93F9', '#FF79C6', '#50FA7B', '#F8F8F2'],
+      },
+      {
+        name: 'Everforest Dark',
+        tag: 'Organic Calm',
+        colors: ['#2D353B', '#3D484D', '#A7C080', '#DBBC7F', '#E67E80', '#D3C6AA'],
+      },
+      {
+        name: 'Kanagawa Wave',
+        tag: 'Ukiyo-e Ink',
+        colors: ['#1F1F28', '#2A2A37', '#7E9CD8', '#D27E99', '#E6C384', '#DCD7BA'],
+      },
+      {
+        name: 'One Dark Pro',
+        tag: 'Atom Heritage',
+        colors: ['#282C34', '#3E4451', '#61AFEF', '#C678DD', '#98C379', '#E06C75'],
+      },
+    ],
+  },
+  {
+    id: 'iconic-design',
+    label: 'Iconic Art & Design',
+    description: 'Timeless palettes drawn from landmark design movements, architecture, cinema, and fine art',
+    palettes: [
+      {
+        name: 'Bauhaus Primary',
+        tag: '1919 Dessau',
+        colors: ['#1D1D1B', '#F4F1EA', '#D62828', '#0057A8', '#F4B400'],
+      },
+      {
+        name: 'Dieter Rams — Braun',
+        tag: 'Industrial',
+        colors: ['#1C1C1A', '#E8E4DC', '#B8B2A6', '#E85D04', '#5E716A'],
+      },
+      {
+        name: 'Grand Budapest',
+        tag: 'Cinema Pastel',
+        colors: ['#F4A9A8', '#CE7B91', '#7A3E65', '#E8C547', '#89C2D9'],
+      },
+      {
+        name: 'Hokusai — Great Wave',
+        tag: 'Woodblock',
+        colors: ['#0F2942', '#1F4E79', '#5B8FB9', '#D9C5A0', '#F4EDE1'],
+      },
+      {
+        name: 'Mid-Century Modern',
+        tag: '1950s Studio',
+        colors: ['#2B2D42', '#D96B27', '#E0A458', '#4F772D', '#F4EFE6'],
+      },
+      {
+        name: 'Swiss International',
+        tag: 'Editorial Print',
+        colors: ['#111111', '#F7F5F0', '#E63926', '#C8C3B8', '#3A3A38'],
+      },
+      {
+        name: 'Kyoto Wabi-Sabi',
+        tag: 'Earth & Clay',
+        colors: ['#231F1D', '#5C4D42', '#9E8C7A', '#C9B9A6', '#EFE9E1'],
+      },
+      {
+        name: 'Monet — Water Lilies',
+        tag: 'Impressionist',
+        colors: ['#2F4858', '#4C7A89', '#8BB19E', '#D9A7A7', '#EFE6D5'],
+      },
+    ],
+  },
+  {
+    id: 'editorial-nature',
+    label: 'Editorial & Cinema',
+    description: 'Curated atmospheric palettes inspired by landscapes, film grading, and Pantone editions',
+    palettes: [
+      {
+        name: 'Mocha & Terracotta',
+        tag: 'Warm Studio',
+        colors: ['#1A1110', '#6B4423', '#A47764', '#D99B82', '#F3EAE3'],
+      },
+      {
+        name: 'Dune — Arrakis Spice',
+        tag: 'Desert Cinema',
+        colors: ['#1F1612', '#6E3B23', '#C86D3B', '#E2A76F', '#F5DFC6'],
+      },
+      {
+        name: 'Nordic Fjord Mist',
+        tag: 'Scandinavian',
+        colors: ['#1B2A32', '#35505C', '#6B8E9B', '#B4C8CE', '#EEF2F3'],
+      },
+      {
+        name: 'Matcha & Hinoki',
+        tag: 'Botanical',
+        colors: ['#1F261D', '#4A5D3F', '#8FA876', '#D8CCB8', '#F7F4EC'],
+      },
+      {
+        name: 'Amalfi Coast',
+        tag: 'Mediterranean',
+        colors: ['#16324F', '#2A628F', '#F4C430', '#E86F51', '#FBF8F1'],
+      },
+      {
+        name: 'Blade Runner 2049',
+        tag: 'Sci-Fi Noir',
+        colors: ['#0E1117', '#1E3D58', '#00B4D8', '#FF6B35', '#F4D35E'],
+      },
+    ],
+  },
+  {
     id: 'saas',
     label: 'SaaS / Product',
     description: 'Clean, professional palettes for software products and dashboards',

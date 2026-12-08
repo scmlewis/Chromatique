@@ -130,7 +130,7 @@ export default function TabContents(props) {
       case 'blender':
         return { title: 'Color Blender', desc: 'Mix two colors together and generate smooth blend ramps.' }
       case 'presets':
-        return { title: 'Industry Presets', desc: 'Ready-made palettes curated for SaaS, healthcare, finance, creative, and gaming.' }
+        return { title: 'Acclaimed & Industry Presets', desc: 'Iconic editor themes, timeless art movements, cinema palettes, and industry-ready sets.' }
       case 'about':
         return { title: 'About Chromatique', desc: 'Studio details, philosophy, and keyboard shortcuts.' }
       default:
@@ -146,7 +146,7 @@ export default function TabContents(props) {
           HERO MODE: FULL-BLEED CANVAS PALETTE STUDIO
          ================================================================ */}
       {tab === 'palette' ? (
-        <section id="panel-palette" role="tabpanel" className="relative w-full h-[100dvh] flex flex-col md:flex-row overflow-hidden">
+        <section id="panel-palette" role="tabpanel" className="relative w-full min-h-[100dvh] md:h-[100dvh] pt-16 pb-28 md:pt-0 md:pb-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden">
           {palette && palette.length > 0 ? (
             palette.map((c, i) => {
               const isHighCount = palette.length > 6
@@ -154,7 +154,7 @@ export default function TabContents(props) {
               return (
                 <div
                   key={`palette-card-${i}`}
-                  className="relative flex-1 min-h-[112px] md:min-h-0 md:h-full md:min-w-[56px] transition-all duration-300"
+                  className="relative flex-1 min-h-[132px] md:min-h-0 md:h-full md:min-w-[56px] transition-all duration-300"
                 >
                   <PaletteCard
                     color={c}
