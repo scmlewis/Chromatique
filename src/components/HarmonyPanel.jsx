@@ -13,7 +13,9 @@ const HARMONY_TYPES = [
 ]
 
 export default function HarmonyPanel({ baseColor, onApplyPalette, onSaveFavorite, onCopyHex }) {
-  const [color, setColor] = useState(baseColor || '#d4af37')
+  const safeBase = /^#[0-9A-Fa-f]{6}$/.test(baseColor || '') ? baseColor.toUpperCase() : '#D4AF37'
+  const [color, setColor] = useState(safeBase)
+  const [hexInput, setHexInput] = useState(safeBase)
   const [type, setType] = useState('triadic')
   const [harmonies, setHarmonies] = useState([])
   const [draggingWheel, setDraggingWheel] = useState(false)
@@ -22,6 +24,12 @@ export default function HarmonyPanel({ baseColor, onApplyPalette, onSaveFavorite
   useEffect(() => {
     setHarmonies(getHarmonyColors(color, type))
   }, [color, type])
+
+  const commitColor = (nextHex) => {
+    const normalized = nextHex.toUpperCase()
+    setColor(normalized)
+    setHexInput(normalized)
+  }
 
   const { h, s, l } = hexToHsl(color)
   const activeRule = HARMONY_TYPES.find(t => t.id === type) || HARMONY_TYPES[2]
@@ -39,7 +47,7 @@ export default function HarmonyPanel({ baseColor, onApplyPalette, onSaveFavorite
     if (angle < 0) angle += 360
     const nextH = Math.round(angle) % 360
     const nextS = Math.max(15, Math.min(100, Math.round((dist / maxR) * 100)))
-    setColor(hslToHex(nextH, nextS, Math.max(25, Math.min(75, l || 50))))
+    commitColor(hslToHex(nextH, nextS, Math.max(25, Math.min(75, l || 50))))
   }
 
   const handlePointerDown = (e) => {
@@ -153,18 +161,23 @@ export default function HarmonyPanel({ baseColor, onApplyPalette, onSaveFavorite
               type="range"
               min="15"
               max="85"
-              value={l}
-              onChange={(e) => setColor(hslToHex(h, s, Number(e.target.value)))}
+              value={Number.isFinite(l) ? l : 50}
+              onChange={(e) => commitColor(hslToHex(h, s, Number(e.target.value)))}
               aria-label="Harmony base lightness"
             />
             <div className="flex items-center gap-2 pt-1">
               <div className="w-9 h-9 rounded-lg ring-1 ring-white/15 shrink-0" style={{ backgroundColor: color }} />
               <input
                 type="text"
-                value={color}
+                value={hexInput}
                 onChange={(e) => {
-                  const val = e.target.value
-                  setColor(val)
+                  const raw = e.target.value
+                  setHexInput(raw)
+                  const cleaned = raw.trim()
+                  if (/^#?[0-9A-Fa-f]{6}$/.test(cleaned)) {
+                    const normalized = (cleaned.startsWith('#') ? cleaned : `#${cleaned}`).toUpperCase()
+                    setColor(normalized)
+                  }
                 }}
                 inputMode="text"
                 pattern="^#?[0-9A-Fa-f]{6}$"

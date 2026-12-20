@@ -30,6 +30,7 @@ export default function TabContents(props) {
     onCopy,
     onSaveFavorite,
     onExportJSON,
+    onOpenExport,
     onLoadFavorite,
     onRemoveFavorite,
     onRenameFavorite,
@@ -255,7 +256,14 @@ export default function TabContents(props) {
 
             {tab === 'visualizer' && (
               <section id="panel-visualizer" role="tabpanel">
-                <UIVisualizer palette={palette} onCopyHex={onCopy} />
+                <UIVisualizer
+                  palette={palette}
+                  onCopyHex={onCopy}
+                  onOpenExport={() => {
+                    if (onOpenExport) onOpenExport()
+                    else { setModalColors(palette); setShowExportModal(true) }
+                  }}
+                />
               </section>
             )}
 
@@ -331,7 +339,7 @@ export default function TabContents(props) {
 
             {tab === 'contrast' && (
               <section id="panel-contrast" role="tabpanel">
-                <ContrastChecker palette={palette} onCopyHex={onCopy} />
+                <ContrastChecker palette={palette} onCopyHex={onCopy} onUpdateColor={onUpdateColor} />
               </section>
             )}
 

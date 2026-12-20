@@ -48,12 +48,12 @@ export default function StudioDock({
           </button>
         </div>
 
-        {/* Harmony Method */}
+        {/* Harmony Method (available on mobile & desktop) */}
         <select
           aria-label="Generation method"
           value={genMode}
           onChange={(e) => onChangeGenMode(e.target.value)}
-          className="hidden sm:block bg-black/25 text-[var(--color-text-primary)] text-xs font-medium rounded-xl px-2.5 py-1.5 border border-white/10 outline-none focus:border-[var(--color-primary)] cursor-pointer"
+          className="bg-black/25 text-[var(--color-text-primary)] text-[11px] sm:text-xs font-medium rounded-xl px-2 sm:px-2.5 py-1.5 border border-white/10 outline-none focus:border-[var(--color-primary)] cursor-pointer max-w-[84px] sm:max-w-none"
         >
           {HARMONY_MODES.map(m => (
             <option key={m.id} value={m.id} style={{ background: '#211a18', color: '#f0ebe9' }}>
@@ -68,7 +68,7 @@ export default function StudioDock({
         <button
           onClick={() => onGenerate && onGenerate()}
           disabled={isGenerating}
-          className="btn btn-primary rounded-xl px-4 py-1.5 text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-sm"
+          className="btn btn-primary rounded-xl px-3 sm:px-4 py-1.5 text-xs sm:text-sm font-semibold flex items-center gap-1.5 sm:gap-2 shadow-sm"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={isGenerating ? 'animate-spin' : ''}>
             <polyline points="23 4 23 10 17 10" />

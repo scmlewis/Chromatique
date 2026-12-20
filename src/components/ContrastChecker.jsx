@@ -2,9 +2,11 @@ import React, { useState, useMemo } from 'react'
 import { wcagLevel, readableTextColor, contrastRatio, autoFixContrast } from '../utils/colors'
 import { getColorName } from '../utils/colorNames'
 
-export default function ContrastChecker({ palette = [], onCopyHex }) {
+export default function ContrastChecker({ palette = [], onCopyHex, onUpdateColor }) {
   const [fg, setFg] = useState(palette?.[0] || '#FFFFFF')
   const [bg, setBg] = useState(palette?.[1] || '#1A1110')
+  const [fgPaletteIndex, setFgPaletteIndex] = useState(palette?.length ? 0 : null)
+  const [appliedFix, setAppliedFix] = useState(false)
 
   const result = useMemo(() => wcagLevel(fg, bg), [fg, bg])
   const safePalette = palette.length >= 2 ? palette : ['#FFFFFF', '#1A1110', '#FFB4A4', '#A24936']
@@ -12,6 +14,20 @@ export default function ContrastChecker({ palette = [], onCopyHex }) {
   const handleAutoFix = (target = 4.5) => {
     const fixed = autoFixContrast(fg, bg, target)
     setFg(fixed)
+    setAppliedFix(false)
+  }
+
+  const canApplyToPalette =
+    typeof onUpdateColor === 'function' &&
+    fgPaletteIndex !== null &&
+    palette[fgPaletteIndex] &&
+    palette[fgPaletteIndex].toUpperCase() !== fg.toUpperCase()
+
+  const handleApplyFix = () => {
+    if (!canApplyToPalette) return
+    onUpdateColor(fgPaletteIndex, fg)
+    setAppliedFix(true)
+    setTimeout(() => setAppliedFix(false), 1800)
   }
 
   return (
@@ -104,12 +120,23 @@ export default function ContrastChecker({ palette = [], onCopyHex }) {
                   {getColorName(fg)} on {getColorName(bg)}
                 </div>
               </div>
-              <button
-                onClick={() => onCopyHex && onCopyHex(fg)}
-                className="btn btn-ghost text-xs font-mono"
-              >
-                Copy FG
-              </button>
+              <div className="flex items-center gap-1.5">
+                {canApplyToPalette && (
+                  <button
+                    onClick={handleApplyFix}
+                    className="btn btn-primary text-xs px-3 py-1"
+                    title={`Replace swatch ${fgPaletteIndex + 1} with ${fg}`}
+                  >
+                    {appliedFix ? 'Applied!' : 'Apply to Palette'}
+                  </button>
+                )}
+                <button
+                  onClick={() => onCopyHex && onCopyHex(fg)}
+                  className="btn btn-ghost text-xs font-mono"
+                >
+                  Copy FG
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
@@ -211,16 +238,26 @@ export default function ContrastChecker({ palette = [], onCopyHex }) {
                   const ratio = contrastRatio(colFg, rowBg)
                   const grade = ratio >= 7 ? 'AAA' : ratio >= 4.5 ? 'AA' : ratio >= 3 ? 'AA+' : 'Fail'
                   const isSelected = colFg.toUpperCase() === fg.toUpperCase() && rowBg.toUpperCase() === bg.toUpperCase()
+                  const isHardToRead = ratio < 3
                   return (
                     <td key={`cell-${rIdx}-${cIdx}`} className="p-0">
                       <button
-                        onClick={() => { setFg(colFg); setBg(rowBg) }}
+                        onClick={() => { setFg(colFg); setBg(rowBg); setFgPaletteIndex(cIdx); setAppliedFix(false) }}
                         className={`w-full py-2.5 px-2 rounded-xl transition-transform hover:scale-105 ${isSelected ? 'ring-2 ring-[var(--color-primary)]' : ''}`}
                         style={{ background: rowBg, color: colFg }}
                         title={`${colFg} on ${rowBg}: ${ratio}:1 (${grade})`}
                       >
-                        <div className="font-mono tabular-nums text-xs font-bold leading-none">{ratio}</div>
-                        <div className="text-[9px] font-semibold uppercase tracking-wider opacity-85 mt-1">{grade}</div>
+                        {isHardToRead ? (
+                          <span className="inline-flex flex-col items-center px-1.5 py-0.5 rounded-md bg-black/75 text-white">
+                            <span className="font-mono tabular-nums text-xs font-bold leading-none">{ratio}</span>
+                            <span className="text-[9px] font-semibold uppercase tracking-wider text-[var(--color-error)] mt-0.5">{grade}</span>
+                          </span>
+                        ) : (
+                          <>
+                            <div className="font-mono tabular-nums text-xs font-bold leading-none">{ratio}</div>
+                            <div className="text-[9px] font-semibold uppercase tracking-wider opacity-85 mt-1">{grade}</div>
+                          </>
+                        )}
                       </button>
                     </td>
                   )

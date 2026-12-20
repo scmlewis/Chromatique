@@ -4,6 +4,7 @@ import HelpModal from './components/HelpModal'
 import SettingsModal from './components/SettingsModal'
 import StudioTopbar from './components/StudioTopbar'
 import CommandPalette from './components/CommandPalette'
+import ExportModal from './components/ExportModal'
 import Toast from './components/Toast'
 import { randomHex, getHarmonyColors, hexToHsl, hslToHex, interpolateOklch } from './utils/colors'
 import { safeCopyToClipboard } from './utils/storage'
@@ -29,8 +30,8 @@ function useLocalStorage(key, initial) {
 }
 
 export default function App() {
-  const [count, setCount] = useState(DEFAULT_PALETTE_COUNT)
   const [palette, setPalette] = useLocalStorage('palette:current', [])
+  const [count, setCount] = useState(() => (Array.isArray(palette) && palette.length >= 2 ? palette.length : DEFAULT_PALETTE_COUNT))
   const [locks, setLocks] = useLocalStorage('palette:locks', [])
   const [favorites, setFavorites] = useLocalStorage('palette:favs', [])
   const [toast, setToast] = useState(null)
@@ -39,13 +40,14 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
   const [showCommandPalette, setShowCommandPalette] = useState(false)
+  const [showGlobalExport, setShowGlobalExport] = useState(false)
   const [settings, setSettings] = useLocalStorage('palette:settings', { showCMYK: true, defaultCopy: 'hex', reducedMotion: false })
   const [isGenerating, setIsGenerating] = useState(false)
   const [currentTool, setCurrentTool] = useLocalStorage('palette:tool', 'palette')
   const [genMode, setGenMode] = useLocalStorage('palette:gen-mode', 'random')
 
-  const [history, setHistory] = useState([])
-  const [historyIndex, setHistoryIndex] = useState(-1)
+  const [history, setHistory] = useState(() => (Array.isArray(palette) && palette.length > 0 ? [palette] : []))
+  const [historyIndex, setHistoryIndex] = useState(() => (Array.isArray(palette) && palette.length > 0 ? 0 : -1))
 
   function pushHistory(newPalette) {
     setHistory(prev => {
@@ -315,6 +317,22 @@ export default function App() {
     setFavorites(prev => (prev || []).map(f => (f.id === id ? { ...f, name: newName } : f)))
   }
 
+  function downloadPalettePNG(colors, filename) {
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d')
+    const size = 240
+    canvas.width = colors.length * size
+    canvas.height = size
+    colors.forEach((color, i) => {
+      ctx.fillStyle = color
+      ctx.fillRect(i * size, 0, size, size)
+    })
+    const link = document.createElement('a')
+    link.download = `${filename}.png`
+    link.href = canvas.toDataURL('image/png')
+    link.click()
+  }
+
   function exportJSON(colors) {
     const toExport = Array.isArray(colors) && colors.length > 0 ? colors : palette
     const payload = JSON.stringify({ colors: toExport }, null, 2)
@@ -378,6 +396,7 @@ export default function App() {
         onUndo={undo}
         onRedo={redo}
         onOpenCommandPalette={() => setShowCommandPalette(true)}
+        onOpenExport={() => setShowGlobalExport(true)}
         onShare={sharePalette}
         onImport={onClickImport}
         onOpenSettings={() => setShowSettings(true)}
@@ -409,6 +428,7 @@ export default function App() {
           onCopy={copyHex}
           onSaveFavorite={saveFavorite}
           onExportJSON={exportJSON}
+          onOpenExport={() => setShowGlobalExport(true)}
           onGeneratePalette={generatePalette}
           count={count}
           setCount={handleCountChange}
@@ -434,9 +454,19 @@ export default function App() {
         onClose={() => setShowCommandPalette(false)}
         onSelectTool={setCurrentTool}
         onGenerate={generatePalette}
+        onOpenExport={() => setShowGlobalExport(true)}
         onShare={sharePalette}
         onOpenSettings={() => setShowSettings(true)}
         onOpenHelp={() => setShowHelp(true)}
+      />
+
+      {/* Global Export Studio Modal */}
+      <ExportModal
+        isOpen={showGlobalExport}
+        onClose={() => setShowGlobalExport(false)}
+        colors={palette}
+        onExportJSON={exportJSON}
+        onDownloadPNG={downloadPalettePNG}
       />
 
       {/* Settings & Help Modals */}

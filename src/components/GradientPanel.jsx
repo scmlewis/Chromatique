@@ -10,14 +10,16 @@ const GRADIENT_MODES = [
 ]
 
 export default function GradientPanel({ palette, onCopyHex }) {
-  const [stops, setStops] = useState(
-    palette && palette.length >= 2
-      ? palette.slice(0, 3).map((c, i, arr) => ({ color: c, position: Math.round((i / (arr.length - 1)) * 100) }))
+  const buildStopsFromPalette = (cols) =>
+    cols && cols.length >= 2
+      ? cols.slice(0, 4).map((c, i, arr) => ({ color: c, position: Math.round((i / (arr.length - 1)) * 100) }))
       : [{ color: '#ffb4a4', position: 0 }, { color: '#a24936', position: 100 }]
-  )
+
+  const [stops, setStops] = useState(() => buildStopsFromPalette(palette))
   const [mode, setMode] = useState('linear')
   const [angle, setAngle] = useState(135)
   const [useOklch, setUseOklch] = useState(true)
+  const [copiedCss, setCopiedCss] = useState(false)
   const [draggingStop, setDraggingStop] = useState(null)
   const trackRef = useRef(null)
 
@@ -78,6 +80,8 @@ export default function GradientPanel({ palette, onCopyHex }) {
     const css = `background: ${gradientString};`
     navigator.clipboard?.writeText(css)
     onCopyHex && onCopyHex(css)
+    setCopiedCss(true)
+    setTimeout(() => setCopiedCss(false), 1400)
   }
 
   const handleRandomize = () => {
@@ -96,9 +100,19 @@ export default function GradientPanel({ palette, onCopyHex }) {
         <div className="panel p-5 space-y-4">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-[var(--color-primary)] uppercase tracking-widest">Mode</span>
-            <button onClick={handleRandomize} className="text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] transition-colors">
-              Randomize
-            </button>
+            <div className="flex items-center gap-3">
+              {palette && palette.length >= 2 && (
+                <button
+                  onClick={() => setStops(buildStopsFromPalette(palette))}
+                  className="text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] transition-colors"
+                >
+                  Sync Palette
+                </button>
+              )}
+              <button onClick={handleRandomize} className="text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] transition-colors">
+                Randomize
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-4 gap-1.5 bg-[var(--color-surface-base)] p-1 rounded-xl border border-[var(--color-border-ghost)]">
@@ -248,7 +262,7 @@ export default function GradientPanel({ palette, onCopyHex }) {
             background: {gradientString};
           </code>
           <button onClick={handleCopyCSS} className="btn btn-primary text-xs px-4 py-1.5 shrink-0">
-            Copy CSS
+            {copiedCss ? 'Copied!' : 'Copy CSS'}
           </button>
         </div>
       </div>

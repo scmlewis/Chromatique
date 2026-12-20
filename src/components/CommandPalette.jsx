@@ -6,6 +6,7 @@ export default function CommandPalette({
   onClose,
   onSelectTool,
   onGenerate,
+  onOpenExport,
   onShare,
   onOpenSettings,
   onOpenHelp,
@@ -16,6 +17,7 @@ export default function CommandPalette({
 
   const commands = useMemo(() => [
     { id: 'act-generate', group: 'Actions', label: 'Generate New Palette', hint: 'Space', run: () => onGenerate?.() },
+    { id: 'act-export', group: 'Actions', label: 'Export Palette Code (CSS / Tailwind / JSON)', hint: 'Export', run: () => onOpenExport?.() },
     { id: 'act-share', group: 'Actions', label: 'Copy Shareable Palette Link', hint: 'S', run: () => onShare?.() },
     { id: 'tool-palette', group: 'Studio Views', label: 'Full-Bleed Palette Canvas', hint: 'Canvas', run: () => onSelectTool('palette') },
     { id: 'tool-visualizer', group: 'Studio Views', label: 'Live UI Previewer (Visualizer)', hint: 'Mockups', run: () => onSelectTool('visualizer') },
@@ -31,7 +33,7 @@ export default function CommandPalette({
     { id: 'tool-favorites', group: 'Library', label: 'Saved Palettes', hint: 'Favorites', run: () => onSelectTool('favorites') },
     { id: 'act-settings', group: 'Preferences', label: 'Open Studio Settings', hint: 'Prefs', run: () => onOpenSettings?.() },
     { id: 'act-help', group: 'Preferences', label: 'Keyboard Shortcuts & Help', hint: '?', run: () => onOpenHelp?.() },
-  ], [onGenerate, onShare, onSelectTool, onOpenSettings, onOpenHelp])
+  ], [onGenerate, onOpenExport, onShare, onSelectTool, onOpenSettings, onOpenHelp])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()

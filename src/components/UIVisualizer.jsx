@@ -8,7 +8,7 @@ const TEMPLATES = [
   { id: 'mobile', label: 'Mobile App' },
 ]
 
-export default function UIVisualizer({ palette = [], onCopyHex }) {
+export default function UIVisualizer({ palette = [], onCopyHex, onOpenExport }) {
   const safePalette = palette.length >= 2 ? palette : ['#1A1110', '#2A211F', '#FFB4A4', '#E8A849', '#F0EBE9']
 
   // Smart initial role assignment sorted by luminance
@@ -104,6 +104,11 @@ export default function UIVisualizer({ palette = [], onCopyHex }) {
           <button onClick={handleShuffleRoles} className="btn btn-primary text-xs px-3.5 py-1.5">
             Shuffle Roles
           </button>
+          {onOpenExport && (
+            <button onClick={onOpenExport} className="btn btn-outline text-xs px-3 py-1.5">
+              Export Code
+            </button>
+          )}
           <button onClick={() => setRoleMap(defaultMapping)} className="btn btn-outline text-xs px-3 py-1.5">
             Reset
           </button>
@@ -138,16 +143,16 @@ export default function UIVisualizer({ palette = [], onCopyHex }) {
       >
         {/* Mockup Browser Chrome */}
         <div
-          className="px-5 py-3 flex items-center justify-between border-b"
+          className="px-4 sm:px-5 py-3 flex items-center justify-between gap-2 border-b"
           style={{ borderColor: borderOnSurface, background: surface, color: textOnSurface }}
         >
-          <div className="flex items-center gap-2">
+          <div className="hidden sm:flex items-center gap-2 shrink-0">
             <span className="w-2.5 h-2.5 rounded-full opacity-40" style={{ background: textOnSurface }} />
             <span className="w-2.5 h-2.5 rounded-full opacity-40" style={{ background: textOnSurface }} />
             <span className="w-2.5 h-2.5 rounded-full opacity-40" style={{ background: textOnSurface }} />
           </div>
-          <div className="text-[11px] font-mono tabular-nums opacity-70">
-            BG Contrast {bgContrast}:1 · CTA Contrast {primaryContrast}:1
+          <div className="text-[11px] font-mono tabular-nums opacity-75 truncate">
+            BG {bgContrast}:1 · CTA {primaryContrast}:1
           </div>
           <button
             onClick={() => onCopyHex && onCopyHex(primary)}

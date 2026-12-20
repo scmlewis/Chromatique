@@ -33,6 +33,7 @@ export default function StudioTopbar({
   onUndo,
   onRedo,
   onOpenCommandPalette,
+  onOpenExport,
   onShare,
   onImport,
   onOpenSettings,
@@ -140,7 +141,7 @@ export default function StudioTopbar({
             </button>
 
             {moreOpen && (
-              <div className="absolute right-0 mt-2.5 w-72 glass-pill rounded-2xl p-3 animate-pop z-50" style={{ background: 'var(--color-surface-glass-strong)' }}>
+              <div className="absolute right-0 mt-2.5 w-72 rounded-2xl p-3 animate-pop z-50 border border-[var(--color-glass-border)] shadow-2xl" style={{ background: '#211A18' }}>
                 {MORE_TOOLS.map((section, idx) => (
                   <div key={section.group} className={idx > 0 ? 'mt-3 pt-3 border-t border-[var(--color-border-ghost)]' : ''}>
                     <div className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-tertiary)]">
@@ -219,6 +220,15 @@ export default function StudioTopbar({
             <kbd className="font-mono text-[10px] px-1 py-0.5 rounded bg-white/5 border border-white/10 text-[var(--color-text-tertiary)]">⌘K</kbd>
           </button>
 
+          {onOpenExport && (
+            <button className="icon-btn" onClick={onOpenExport} title="Export Palette Code" aria-label="Export">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+            </button>
+          )}
           <button className="icon-btn hidden sm:inline-flex" onClick={onImport} title="Import JSON Palette" aria-label="Import">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />

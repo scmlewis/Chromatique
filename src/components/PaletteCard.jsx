@@ -259,7 +259,7 @@ export default function PaletteCard({
                       className="w-8 h-8 rounded-lg flex items-center justify-center transition-transform hover:scale-110 active:scale-95"
                       style={{ background: pillBg, border: `1px solid ${pillBorder}`, color: ink }}
                     >
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="rotate-90 md:rotate-0">
                         <polyline points="15 18 9 12 15 6" />
                       </svg>
                     </button>
@@ -272,7 +272,7 @@ export default function PaletteCard({
                       className="w-8 h-8 rounded-lg flex items-center justify-center transition-transform hover:scale-110 active:scale-95"
                       style={{ background: pillBg, border: `1px solid ${pillBorder}`, color: ink }}
                     >
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="rotate-90 md:rotate-0">
                         <polyline points="9 18 15 12 9 6" />
                       </svg>
                     </button>
