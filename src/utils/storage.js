@@ -1,4 +1,5 @@
 // Utility functions for safe operations with proper error handling
+import { useEffect, useState } from 'react'
 
 export async function safeCopyToClipboard(text) {
   try {
@@ -62,11 +63,11 @@ export function safeLocalStorageRemove(key) {
 
 export function createSafeLocalStorageHook(key, initialValue) {
   return function useSafeLocalStorage() {
-    const [state, setState] = React.useState(() => 
+    const [state, setState] = useState(() =>
       safeLocalStorageGet(key, initialValue)
     )
 
-    React.useEffect(() => {
+    useEffect(() => {
       safeLocalStorageSet(key, state)
     }, [key, state])
 

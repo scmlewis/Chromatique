@@ -1,12 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { extractDominantColorsFromFile } from '../utils/imageColors'
 
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024 // 15 MB
+const ALLOWED_IMAGE_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'image/avif',
+  'image/bmp',
+])
+
 export default function ImageUploader({ onExtract }) {
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState(null)
   const [fileInfo, setFileInfo] = useState(null)
   const [count, setCount] = useState(5)
   const [colors, setColors] = useState([])
+  const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [dragging, setDragging] = useState(false)
   const inputRef = useRef(null)
@@ -21,12 +32,16 @@ export default function ImageUploader({ onExtract }) {
   async function handleExtract() {
     if (!file) return
     setBusy(true)
+    setError('')
+    const safeCount = Math.max(1, Math.min(10, Math.round(Number(count) || 5)))
+    setCount(safeCount)
     try {
-      const result = await extractDominantColorsFromFile(file, Number(count) || 5)
+      const result = await extractDominantColorsFromFile(file, safeCount)
       setColors(result)
       if (onExtract) onExtract(result)
     } catch (err) {
       console.error('Extract failed', err)
+      setError('Could not extract colors from this image. Try a smaller PNG, JPG, or WebP file.')
       setColors([])
     } finally {
       setBusy(false)
@@ -35,7 +50,16 @@ export default function ImageUploader({ onExtract }) {
 
   function acceptFile(f) {
     if (!f) return false
-    return f.type && f.type.startsWith('image/')
+    if (!f.type || !ALLOWED_IMAGE_TYPES.has(f.type)) {
+      setError('Unsupported file type. Please choose a PNG, JPG, GIF, WebP, AVIF, or BMP image.')
+      return false
+    }
+    if (f.size > MAX_IMAGE_BYTES) {
+      setError('Image is too large (max 15 MB).')
+      return false
+    }
+    setError('')
+    return true
   }
 
   function setFileFromFileObject(f) {
@@ -52,13 +76,19 @@ export default function ImageUploader({ onExtract }) {
       setFileInfo(info)
       URL.revokeObjectURL(url)
     }
-    img.onerror = () => { setFileInfo(info); URL.revokeObjectURL(url) }
+    img.onerror = () => {
+      setError('Failed to decode image file.')
+      setFile(null)
+      setFileInfo(null)
+      URL.revokeObjectURL(url)
+    }
     img.src = url
   }
 
   function handleFileInputChange(e) {
     const f = e.target.files && e.target.files[0]
-    if (!f) return
+    e.target.value = ''
+    if (!f || !acceptFile(f)) return
     setFileFromFileObject(f)
   }
 
@@ -145,6 +175,7 @@ export default function ImageUploader({ onExtract }) {
           </button>
         </div>
         {!file && <p className="text-xs text-[var(--color-text-accent-faint)]">Upload a valid image to enable extraction</p>}
+        {error && <p role="alert" className="text-xs text-rose-400 mt-1">{error}</p>}
       </div>
 
       {preview && (

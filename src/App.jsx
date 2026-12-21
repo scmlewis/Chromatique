@@ -10,11 +10,49 @@ import { randomHex, getHarmonyColors, hexToHsl, hslToHex, interpolateOklch } fro
 import { safeCopyToClipboard } from './utils/storage'
 import { TOAST_DURATION, DEFAULT_PALETTE_COUNT } from './constants'
 
-function useLocalStorage(key, initial) {
+const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/
+const MAX_IMPORT_FILE_BYTES = 100 * 1024 // 100 KB
+
+function normalizeHexColor(value) {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (HEX_COLOR_RE.test(trimmed)) return trimmed.toUpperCase()
+  if (/^#[0-9A-Fa-f]{3}$/.test(trimmed)) {
+    const [, r, g, b] = trimmed
+    return `#${r}${r}${g}${g}${b}${b}`.toUpperCase()
+  }
+  return null
+}
+
+function isValidHexList(value) {
+  return Array.isArray(value) && value.every(c => normalizeHexColor(c) !== null)
+}
+
+function isValidFavorites(value) {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      item =>
+        item &&
+        typeof item === 'object' &&
+        typeof item.id === 'string' &&
+        isValidHexList(item.colors)
+    )
+  )
+}
+
+function isValidSettings(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function useLocalStorage(key, initial, validate) {
   const [state, setState] = useState(() => {
     try {
       const raw = localStorage.getItem(key)
-      return raw ? JSON.parse(raw) : initial
+      if (!raw) return initial
+      const parsed = JSON.parse(raw)
+      if (validate && !validate(parsed)) return initial
+      return parsed
     } catch {
       return initial
     }
@@ -30,10 +68,10 @@ function useLocalStorage(key, initial) {
 }
 
 export default function App() {
-  const [palette, setPalette] = useLocalStorage('palette:current', [])
-  const [count, setCount] = useState(() => (Array.isArray(palette) && palette.length >= 2 ? palette.length : DEFAULT_PALETTE_COUNT))
-  const [locks, setLocks] = useLocalStorage('palette:locks', [])
-  const [favorites, setFavorites] = useLocalStorage('palette:favs', [])
+  const [palette, setPalette] = useLocalStorage('palette:current', [], isValidHexList)
+  const [count, setCount] = useState(() => (Array.isArray(palette) && palette.length >= 2 ? Math.min(10, palette.length) : DEFAULT_PALETTE_COUNT))
+  const [locks, setLocks] = useLocalStorage('palette:locks', [], v => Array.isArray(v))
+  const [favorites, setFavorites] = useLocalStorage('palette:favs', [], isValidFavorites)
   const [toast, setToast] = useState(null)
   const toastTimerRef = useRef(null)
   const fileInputRef = useRef(null)
@@ -41,10 +79,10 @@ export default function App() {
   const [showHelp, setShowHelp] = useState(false)
   const [showCommandPalette, setShowCommandPalette] = useState(false)
   const [showGlobalExport, setShowGlobalExport] = useState(false)
-  const [settings, setSettings] = useLocalStorage('palette:settings', { showCMYK: true, defaultCopy: 'hex', reducedMotion: false })
+  const [settings, setSettings] = useLocalStorage('palette:settings', { showCMYK: true, defaultCopy: 'hex', reducedMotion: false }, isValidSettings)
   const [isGenerating, setIsGenerating] = useState(false)
-  const [currentTool, setCurrentTool] = useLocalStorage('palette:tool', 'palette')
-  const [genMode, setGenMode] = useLocalStorage('palette:gen-mode', 'random')
+  const [currentTool, setCurrentTool] = useLocalStorage('palette:tool', 'palette', v => typeof v === 'string')
+  const [genMode, setGenMode] = useLocalStorage('palette:gen-mode', 'random', v => typeof v === 'string')
 
   const [history, setHistory] = useState(() => (Array.isArray(palette) && palette.length > 0 ? [palette] : []))
   const [historyIndex, setHistoryIndex] = useState(() => (Array.isArray(palette) && palette.length > 0 ? 0 : -1))
@@ -213,17 +251,16 @@ export default function App() {
   }
 
   function reorderPalette(fromIndex, toIndex) {
-    setPalette(prev => {
-      const next = [...prev]
-      const [moved] = next.splice(fromIndex, 1)
-      next.splice(toIndex, 0, moved)
-      pushHistory(next)
-      return next
-    })
+    if (!Array.isArray(palette) || fromIndex === toIndex) return
+    const next = [...palette]
+    const [moved] = next.splice(fromIndex, 1)
+    next.splice(toIndex, 0, moved)
+    setPalette(next)
+    pushHistory(next)
     setLocks(prev => {
       const nextLocks = prev ? [...prev] : []
-      const [moved] = nextLocks.splice(fromIndex, 1)
-      nextLocks.splice(toIndex, 0, moved)
+      const [movedLock] = nextLocks.splice(fromIndex, 1)
+      nextLocks.splice(toIndex, 0, movedLock)
       return nextLocks
     })
   }
@@ -293,13 +330,16 @@ export default function App() {
     toastTimerRef.current = setTimeout(() => { setToast(null); toastTimerRef.current = null }, TOAST_DURATION)
   }
 
-  function sharePalette() {
+  async function sharePalette() {
     if (!palette || palette.length === 0) return
     const hash = palette.map(c => c.replace('#', '')).join(',')
     const url = `${window.location.origin}${window.location.pathname}#${hash}`
-    navigator.clipboard.writeText(url)
-      .then(() => showToast('Share link copied to clipboard', 'success'))
-      .catch(() => showToast('Failed to copy link', 'error'))
+    const result = await safeCopyToClipboard(url)
+    if (result.success) {
+      showToast('Share link copied to clipboard', 'success')
+    } else {
+      showToast('Failed to copy link', 'error')
+    }
   }
 
   function loadFavorite(colors) {
@@ -353,19 +393,28 @@ export default function App() {
     const file = e.target.files && e.target.files[0]
     if (!file) return
     try {
+      if (file.size > MAX_IMPORT_FILE_BYTES) {
+        throw new Error('File too large (max 100 KB)')
+      }
       const text = await file.text()
       const parsed = JSON.parse(text)
       let colors = []
       if (Array.isArray(parsed)) colors = parsed
-      else if (Array.isArray(parsed.colors)) colors = parsed.colors
-      else if (Array.isArray(parsed.palette)) colors = parsed.palette
+      else if (parsed && Array.isArray(parsed.colors)) colors = parsed.colors
+      else if (parsed && Array.isArray(parsed.palette)) colors = parsed.palette
       if (!Array.isArray(colors) || colors.length === 0) throw new Error('No colors found')
-      const trimmed = colors.slice(0, 10).map(c => String(c).trim())
-      setPalette(trimmed)
-      setCount(trimmed.length)
-      setLocks(Array.from({ length: trimmed.length }, () => false))
-      pushHistory(trimmed)
-      showToast(`Imported ${trimmed.length} colors`, 'success')
+      const normalized = colors
+        .slice(0, 10)
+        .map(normalizeHexColor)
+        .filter(Boolean)
+      if (normalized.length === 0) {
+        throw new Error('No valid hex colors found')
+      }
+      setPalette(normalized)
+      setCount(normalized.length)
+      setLocks(Array.from({ length: normalized.length }, () => false))
+      pushHistory(normalized)
+      showToast(`Imported ${normalized.length} colors`, 'success')
     } catch (err) {
       showToast('Import failed: ' + (err.message || 'invalid file'), 'error')
     } finally {

@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react'
 import PropTypes from 'prop-types'
 import { oklchString } from '../utils/colors'
+import { safeCopyToClipboard } from '../utils/storage'
 
 const ROLES = ['primary', 'secondary', 'accent', 'surface', 'muted', 'highlight', 'extra-1', 'extra-2', 'extra-3', 'extra-4']
 
@@ -61,12 +62,10 @@ export default function ExportModal({ isOpen, onClose, colors = [], onExportJSON
   if (!isOpen) return null
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(code)
+    const result = await safeCopyToClipboard(code)
+    if (result.success) {
       setCopied(true)
       setTimeout(() => setCopied(false), 1400)
-    } catch {
-      // ignore
     }
   }
 

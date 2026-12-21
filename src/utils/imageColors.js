@@ -22,10 +22,18 @@ export function loadImageFromFile(file) {
   })
 }
 
+const MAX_CANVAS_DIM = 512
+
 export function getImageData(img) {
   const canvas = document.createElement('canvas')
-  const w = img.naturalWidth || img.width
-  const h = img.naturalHeight || img.height
+  const origW = img.naturalWidth || img.width
+  const origH = img.naturalHeight || img.height
+  if (!origW || !origH) {
+    throw new Error('Invalid image dimensions')
+  }
+  const scale = Math.min(1, MAX_CANVAS_DIM / Math.max(origW, origH))
+  const w = Math.max(1, Math.round(origW * scale))
+  const h = Math.max(1, Math.round(origH * scale))
   canvas.width = w
   canvas.height = h
   const ctx = canvas.getContext('2d')
@@ -77,7 +85,8 @@ function meanOfPoints(points) {
 export function kmeans(pixels, k = 5, maxIter = 12) {
   if (!pixels || pixels.length === 0) return []
   const n = pixels.length
-  k = Math.min(k, n)
+  const safeK = Math.max(1, Math.min(10, Math.round(Number(k) || 5)))
+  k = Math.min(safeK, n)
   // initialize centers by sampling k unique pixels
   const centers = []
   const used = new Set()
@@ -117,13 +126,13 @@ export function kmeans(pixels, k = 5, maxIter = 12) {
 
 export async function extractDominantColorsFromFile(file, count = 5) {
   const img = await loadImageFromFile(file)
-  // choose a sampling step based on image size to keep work reasonable
-  const maxDim = Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height)
-  const step = Math.max(1, Math.floor(maxDim / 250))
+  const safeCount = Math.max(1, Math.min(10, Math.round(Number(count) || 5)))
   const imageData = getImageData(img)
+  const maxDim = Math.max(imageData.width, imageData.height)
+  const step = Math.max(1, Math.floor(maxDim / 180))
   const pixels = samplePixels(imageData, step)
   if (!pixels || pixels.length === 0) return []
-  const centers = kmeans(pixels, count, 14)
+  const centers = kmeans(pixels, safeCount, 14)
   // sort by brightness/desirability (optional) — here by descending luminance
   const luminance = c => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2])
   centers.sort((a, b) => luminance(b) - luminance(a))
